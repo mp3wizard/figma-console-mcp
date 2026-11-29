@@ -1,6 +1,6 @@
 {
 	"name": "@mp3wizard/figma-console-mcp",
-	"version": "2.2.0",
+	"version": "2.3.1",
 	"description": "The most comprehensive MCP server for Figma — design tokens, variables, components, write tools, version history diff, accessibility audits, FigJam, Slides, and more. Local (WebSocket Desktop Bridge plugin) and Cloudflare Workers (paired + remote) modes.",
 	"type": "module",
 	"main": "dist/local.js",
@@ -67,6 +67,7 @@
 		"node": ">=20.0.0"
 	},
 	"dependencies": {
+		"@dagrejs/dagre": "3.1.4",
 		"@modelcontextprotocol/ext-apps": "^2.0.4",
 		"@modelcontextprotocol/node": "^2.1.2",
 		"@modelcontextprotocol/server": "^2.4.0",
@@ -99,6 +100,9 @@
 		"wrangler": "^4.142.0"
 	},
 	"overrides": {
+		"agents": {
+			"@modelcontextprotocol/sdk": "$@modelcontextprotocol/sdk"
+		},
 		"handlebars": ">=4.7.9",
 		"basic-ftp": ">=6.2.4",
 		"fast-uri": ">=4.1.3 <5",
@@ -124,9 +128,6 @@
 		"browserslist": ">=4.28.7",
 		"baseline-browser-mapping": ">=2.11.0",
 		"@ai-sdk/provider-utils": ">=4.0.33 <5",
-		"@puppeteer/browsers": ">=3.0.2",
-		"agents": {
-			"@modelcontextprotocol/sdk": "$@modelcontextprotocol/sdk"
-		}
+		"@puppeteer/browsers": ">=3.0.2"
 	}
 }

@@ -1,13 +1,13 @@
 ---
 title: "Tools Reference"
-description: "Complete API reference for all 145 MCP tools, including parameters, return values, and usage examples."
+description: "Complete API reference for all 158 MCP tools, including parameters, return values, and usage examples."
 ---
 
 # Available Tools - Detailed Documentation
 
 This guide provides detailed documentation for each tool, including when to use them and best practices.
 
-> **Note:** Local Mode (NPX/Git) provides **145 tools** with full read/write capabilities and real-time monitoring. Remote Mode is **read-only** until paired, and provides **114 tools** (including full write access) when paired with the Desktop Bridge plugin via Cloud Relay. Tools marked "Local" in the table below require Local Mode. Tools marked "Local / Cloud" work in both Local Mode and Cloud Mode (after pairing). Tools marked "All" are listed on every endpoint except Cloud Mode's `/mcp` endpoint, which omits the console, screenshot, navigation, status, and reload tools. Those run a headless browser session that only the `/sse` endpoint keeps open.
+> **Note:** Local Mode (NPX/Git) provides **158 tools** with full read/write capabilities and real-time monitoring. Remote Mode is **read-only** until paired, and provides **124 tools** (including full write access) when paired with the Desktop Bridge plugin via Cloud Relay. Tools marked "Local" in the table below require Local Mode. Tools marked "Local / Cloud" work in both Local Mode and Cloud Mode (after pairing). Tools marked "All" are listed on every endpoint except Cloud Mode's `/mcp` endpoint, which omits the console, screenshot, navigation, status, and reload tools. Those run a headless browser session that only the `/sse` endpoint keeps open.
 
 ## Quick Reference
 
@@ -100,6 +100,12 @@ This guide provides detailed documentation for each tool, including when to use 
 | | `figma_setup_design_tokens` | Create collection + modes + variables atomically | Local / Cloud |
 | **🔍 Design-Code Parity** | `figma_check_design_parity` | Compare Figma specs vs code implementation | All |
 | | `figma_generate_component_doc` | Generate component documentation from Figma + code, with optional Figma version + git history | All |
+| **🔗 Code Connect** | `figma_generate_code_connect` | **Generate Code Connect files from your real code components**: props, variants and value mapping, never an invented prop. Cloud Mode returns the content | Local / Cloud |
+| | `figma_get_code_connect_map` | Map the instances in a frame or selection to your code components, with snippets rendered from each instance's values | Local / Cloud |
+| | `figma_audit_code_connect` | Coverage and drift of Code Connect against a library, with a pass/fail status for CI | Local / Cloud |
+| | `figma_preview_code_connect` | Figma-rendered snippets through your repo's Code Connect CLI | Local |
+| | `figma_publish_code_connect` | Publish Code Connect with your repo's CLI: dry run, then a confirmed publish | Local |
+| | `figma_unpublish_code_connect` | Remove published Code Connect, with the same dry run and confirmation | Local |
 | **💬 Comments** | `figma_get_comments` | Get comment threads on a Figma file, filtered by node, thread or date | All |
 | | `figma_post_comment` | Post a comment, optionally pinned to a node | All |
 | | `figma_delete_comment` | Delete a comment by ID | All |
@@ -119,6 +125,10 @@ This guide provides detailed documentation for each tool, including when to use 
 | | `figma_set_layout` | **Set auto layout or grid layout in one call** and place children | Local / Cloud |
 | | `figma_create_child` | Create child node | Local / Cloud |
 | **🖼️ Image** | `figma_set_image_fill` | Set image fill on nodes | Local / Cloud |
+| **📥 Import & Export** | `figma_import_svg` | **Import SVG as editable vectors, icon components and variant sets**, bound to a color token; re-imports update icons in place. Cloud Mode imports inline markup only | Local / Cloud |
+| | `figma_import_image` | Import PNG, JPEG or GIF as new image layers, or as the fill of existing layers. Cloud Mode takes base64 data only | Local / Cloud |
+| | `figma_import_html` | **Capture a web page, localhost app or HTML string as editable frames**: verified auto layout, real text, 1–4 viewport widths, colors/spacing/type bound to the file's tokens, unmatched values reported. Cloud Mode loads public URLs only | Local / Cloud |
+| | `figma_export_assets` | **Export renders, icon SVGs and original images for code**: files, inline, or Figma-hosted links. Cloud Mode returns inline content or links | Local / Cloud |
 | **🔍 Accessibility** | `figma_lint_design` | 14 WCAG checks with AA/best-practice level tagging | Local / Cloud |
 | | `figma_audit_component_accessibility` | Deep component scorecard: states, focus, color-blind simulation | Local / Cloud |
 | | `figma_scan_code_accessibility` | Scan HTML with axe-core (104 rules): ARIA, labels, landmarks, semantics | Local |
@@ -132,6 +142,9 @@ This guide provides detailed documentation for each tool, including when to use 
 | | `figjam_auto_arrange` | Arrange nodes in grid/row/column layout | Local / Cloud |
 | | `figjam_get_board_contents` | Read all content from a FigJam board | Local / Cloud |
 | | `figjam_get_connections` | Read the connection graph | Local / Cloud |
+| | `figjam_generate_diagram` | **Draw a native FigJam diagram from Mermaid** (flowchart, state, sequence, ER, gantt, architecture) or a JSON graph | Local / Cloud |
+| | `figjam_replace_diagram` | Redraw a generated diagram in place, keeping what people added; asks first if they edited it | Local / Cloud |
+| | `figjam_read_diagram` | List generated diagrams, read one back as Mermaid, or turn a hand-drawn board into Mermaid | Local / Cloud |
 | **🎞️ Slides** | `figma_list_slides` | List slides with order, names, and skip status | Local / Cloud |
 | | `figma_get_slide_content` | Read a slide's content tree | Local / Cloud |
 | | `figma_get_slide_grid` | Read the deck's 2D grid layout | Local / Cloud |
@@ -175,12 +188,16 @@ figma_enable_toolsets({ toolsets: ["variables", "parity"] })
 | `variables` | Create, update, rename and delete variables, collections and modes; import and export tokens |
 | `components` | Component sets and variants, component properties, descriptions, slots |
 | `parity` | Library and property parity, code adherence audit, accessibility audits, design-system reports |
+| `codeconnect` | Code Connect: generate mapping files from your real code components, map selected instances to code snippets, audit coverage and drift, preview and publish/unpublish with your repo's CLI |
 | `docs` | Component docs, version history, changelogs, blame, comments, annotations |
 | `debug` | Plugin console, plugin reload and pairing, running code across files |
 | `motion` | Animations, shaders, code layers |
-| `figjam` | FigJam boards |
+| `assets` | Draw icons and illustrations as editable vectors (write SVG), import SVG icon sets as components and variant sets, import PNG/JPEG/GIF images as layers or fills, capture web pages, localhost apps or HTML as editable layers bound to your tokens, export PNG/JPG/SVG/PDF, icon SVGs and original images to files |
+| `figjam` | FigJam boards: stickies, shapes, connectors, tables, and diagrams from Mermaid or JSON (flowchart, sequence, state, ER, gantt, architecture) |
 | `slides` | Figma Slides |
 | `extraction` | `figma_ds_*`: extract a design system from app code |
+
+Tools that overwrite or delete can't run through `figma_call`; call them by name. In the toolsets above that includes `figma_generate_code_connect`, `figma_preview_code_connect`, `figma_publish_code_connect`, `figma_unpublish_code_connect`, `figma_import_svg`, `figma_export_assets` and `figjam_replace_diagram`. `figma_enable_toolsets` names them in its reply.
 
 - **Everything at once:** set `FIGMA_TOOLSETS=all` to list every tool, as earlier versions did.
 - **Preload some groups:** set e.g. `FIGMA_TOOLSETS=variables,parity`; core is always included.
@@ -309,7 +326,7 @@ List every Figma file that currently has the Desktop Bridge plugin open, and sho
 figma_list_open_files()
 ```
 
-**Returns:** `activeFileKey`, `targetLocked` (whether `figma_navigate({ lock: true })` has pinned the target), and a `files` array with each file's `fileName`, `fileKey`, `currentPage`, `isActive`, and URL. Use the file keys with `figma_execute({ fileKey })` or `figma_execute_across_files({ fileKeys })`, and `figma_navigate` to switch the active file.
+**Returns:** `activeFileKey`, `targetLocked` (whether `figma_navigate({ lock: true })` has pinned the target), and a `files` array with each file's `fileName`, `fileKey`, `currentPage`, `isActive`, `editorType` (`figma` for Design, `figjam`, `slides` or `dev`) and URL (`/board/` for FigJam, `/slides/` for Slides). Variable and library tools only work in Design files. Use the file keys with `figma_execute({ fileKey })` or `figma_execute_across_files({ fileKeys })`, and `figma_navigate` to switch the active file.
 
 ---
 
@@ -763,9 +780,11 @@ The server ships skills (Claude Code shows them as `/figma-console:<name>`; rest
 | `generate-code-with-design-system` | The same for code |
 | `grade-generation` | Have an independent grader subagent check a generation and return PASS/FAIL with evidence |
 | `design-code-parity` | Keep a Figma library and its code library in line |
+| `code-connect` | Set up, generate, audit, preview and publish Code Connect from the repo's real components, and use the map before writing code from a design |
 | `design-tokens-sync` | Export and import tokens between Figma and code |
 | `accessibility-review` | Review designs and code against WCAG |
 | `troubleshoot-connection` | Fix connection, routing, token and timeout problems |
+| `import-web-page` | Bring a web page or localhost app into Figma: dry run, narrow with selectors, import, check with a screenshot, report token gaps |
 
 Skills over MCP needs a client that supports the extension (Claude Code v2.1.331 or later).
 
@@ -1279,6 +1298,11 @@ figma_get_file_for_plugin({
 - `figma_get_component_for_development` - Best for implementing UI components (includes image + layout data)
 - `figma_get_component_image` - Just need a visual reference
 - `figma_get_component` - Need full component metadata
+
+**For Assets Used in Code:**
+- `figma_export_assets` - Files for your repo: PNG/JPG/SVG/PDF renders of up to 50 nodes, code-ready icon SVGs (`currentColor`), the icons inside a screen, and original image files, written to a folder
+- `figma_capture_screenshot` / `figma_take_screenshot` - To look at a design, not to produce files (one node, sized for viewing)
+- `figma_get_component_image` - A Figma-hosted link to one render (REST, last saved version)
 
 **For Plugin Development:**
 - `figma_get_file_for_plugin` - Optimized file structure for plugins
@@ -2045,12 +2069,15 @@ figma_get_library_variables({
 **Parameters:**
 - `libraryName` (optional): Case-insensitive substring filter on the source library's name
 - `collectionName` (optional): Case-insensitive substring filter on the collection name within a library
-- `resolvedType` (optional, `"COLOR" | "FLOAT" | "STRING" | "BOOLEAN"`): Filter to a single token type. Auto-prunes empty collections after filtering.
+- `resolvedType` (optional, `"COLOR" | "FLOAT" | "STRING" | "BOOLEAN"`): Filter to a single token type. Auto-prunes empty collections after filtering; a collection Figma didn't answer for is kept (marked `timedOut`), since its variables are unknown rather than absent.
 
 **Returns:**
-- `summary`: `{ totalCollections, totalVariables }`
+- `summary`: `{ totalCollections, totalVariables }`, plus `unreadCollections` when Figma didn't answer for some collections
 - `filters`: echoed back so you can verify
-- `collections[]`: `[{ libraryName, collectionKey, collectionName, variableCount, variables: [{ key, name, resolvedType }] }]`
+- `collections[]`: `[{ libraryName, collectionKey, collectionName, variableCount, variables: [{ key, name, resolvedType }] }]`. A collection Figma didn't answer for in time has `timedOut: true` and an `error`.
+- `warnings[]` (only when needed): names the collections that weren't read
+
+**When Figma doesn't answer:** Figma's team library sometimes leaves a plugin's request pending forever. The listing gives up after 10 s with an error (the file's own variables still work through `figma_get_variables`), each collection after 8 s, and the whole call after about 22 s. Name filters are applied before any collection is read, so `libraryName` or `collectionName` also makes the call faster.
 
 **Plan requirements:** Works on **all Figma plans**. Requires the Desktop Bridge plugin to be running. Only libraries the user has explicitly enabled in the current file appear (subscribing libraries is UI-only — the Plugin API cannot subscribe libraries for you).
 
@@ -2058,7 +2085,7 @@ figma_get_library_variables({
 
 ### `figma_import_library_variable`
 
-Import a single variable from a subscribed library into the current file. After import, the variable becomes locally addressable by its returned `id` and can be passed to any tool that binds variables to nodes (`figma_set_fills`, `figma_update_variable`, etc.). Idempotent — calling twice returns the same local id.
+Import a single variable from a subscribed library into the current file. After import, the variable becomes locally addressable by its returned `id` and can be passed to any tool that binds variables to nodes (`figma_set_fills`, `figma_update_variable`, etc.). Idempotent — calling twice returns the same local id. If Figma doesn't finish the import within 15 s the call returns an error; running it again is safe.
 
 **When to Use:**
 - After `figma_get_library_variables`, you've picked a token and want to use it in the current file
@@ -2994,9 +3021,48 @@ Use it after `figma_get_design_system_summary` to get the values behind specific
 | Create UI components | `figma_execute` | Buttons, cards, modals |
 | Create frames/layouts | `figma_execute` | Auto-layout containers |
 | Add text | `figma_execute` | Labels, headings, paragraphs |
-| Create shapes | `figma_execute` | Icons, decorations |
+| Create shapes | `figma_execute` | Decorations, dividers |
+| Draw or import icons and illustrations | `figma_import_svg` (not `figma_execute`) | Write the SVG, import it as a token-bound icon component |
+| Recreate a page that already exists as a site or localhost app | `figma_import_html` (not `figma_execute`) | Capture it as editable frames bound to the file's tokens |
 | Modify existing elements | `figma_execute` | Change colors, resize |
 | Create pages | `figma_execute` | Organize file structure |
+
+### For Assets
+
+| Task | Tool |
+|------|------|
+| Add an icon, logo or illustration | `figma_import_svg` |
+| Turn an icon folder into components and variant sets | `figma_import_svg` with `directory` and `variants.pattern` |
+| Update icons after they change in code | `figma_import_svg` again (updates in place) |
+| Place photos or other raster images | `figma_import_image` |
+| Export icons as SVG files for code | `figma_export_assets` with `vectors: "only"` on a set or frame (or `format: "SVG"` on the icon ids), and `svg.currentColor` |
+| Pull the icons and photos out of a screen | `figma_export_assets` with `vectors` or `images` |
+| Just look at a design | `figma_capture_screenshot` |
+
+### For Bringing Web Pages In
+
+| Task | Tool |
+|------|------|
+| Import a live page or your localhost app as editable frames | `figma_import_html` with `url` |
+| Import an HTML string or a mockup file | `figma_import_html` with `html` (and `baseUrl`), or a `file://` URL inside `FIGMA_HTML_IMPORT_FILE_ROOTS` (Local Mode) |
+| Preview what an import would produce, before writing | `figma_import_html` with `dryRun: true` |
+| Capture desktop and phone widths side by side | `figma_import_html` with several `viewports` |
+| Capture an open menu, hover or filled-in state | `figma_import_html` with `actions` |
+| Capture a page behind a login | `figma_import_html` in attach mode (`FIGMA_HTML_IMPORT_CDP_URL`, Local Mode) |
+| Measure how much of a built page uses the design system's tokens | `figma_import_html` with `designSystem: { mode: "report" }`, then `figma_audit_adherence` on the frames |
+| Build a screen from the design system's components instead | `figma_resolve_components` and `figma_instantiate_component` (the import makes plain frames) |
+
+### For Diagrams
+
+| Task | Tool |
+|------|------|
+| Draw a flowchart, state, sequence, ER, gantt or architecture diagram | `figjam_generate_diagram` with `mermaid` |
+| Draw from structured data, or with stickies, per-node colors or FigJam-only shapes | `figjam_generate_diagram` with `graph` |
+| Check Mermaid syntax and size without drawing | `figjam_generate_diagram` with `dryRun: true` |
+| Change a diagram already on the board | `figjam_replace_diagram` (not a second generate; call it by name) |
+| See what the team changed in a diagram | `figjam_read_diagram` with `diagramId` |
+| Turn a hand-drawn board or section into Mermaid | `figjam_read_diagram` with `nodeId`, `selection` or `page` |
+| Add one sticky, shape or connector | `figjam_create_sticky`, `figjam_create_shape_with_text`, `figjam_create_connector` |
 
 ### For Variable Management
 
@@ -3024,6 +3090,17 @@ Use it after `figma_get_design_system_summary` to get the values behind specific
 | Notify designers of parity drift | `figma_post_comment` |
 | Review existing feedback threads | `figma_get_comments` |
 | Clean up resolved feedback | `figma_delete_comment` |
+
+### For Code Connect
+
+| Task | Tool |
+|------|------|
+| Write code from a Figma frame in a repo that uses Code Connect | `figma_get_code_connect_map` first, then the snippets it returns |
+| Connect a Figma component to its code component | `figma_generate_code_connect` (review `mapping` and `unmatched`, then `write: true`) |
+| Check coverage and drift, or gate CI | `figma_audit_code_connect` with `failOn` / `minCoverage` |
+| See what Dev Mode will show | `figma_preview_code_connect` (Local Mode) |
+| Publish to Dev Mode | `figma_publish_code_connect`: dry run, then `dryRun: false` with the `planId` (Local Mode) |
+| Remove published Code Connect | `figma_unpublish_code_connect` (Local Mode) |
 
 ### Prerequisites Checklist
 
@@ -3242,6 +3319,193 @@ Any `codeInfo.changelog` entries you pass are still rendered, folded in as **Rel
 - Version-history retention is plan-dependent, so lower tiers expose a shorter window
 - Reading version history requires the `file_versions:read` OAuth scope, or the **File versions** Read scope on a Personal Access Token. Without it the section degrades to an explanatory note rather than failing the doc
 - `git` history uses `--follow` (renames traced) only when exactly one path is resolved — git supports it for a single pathspec only
+
+---
+
+## 🔗 Code Connect Tools
+
+Map your Figma library to your real code components so Dev Mode and AI code generation use them. The mappings are files in your repo (`.figma.ts` templates plus `figma.config.json`). Generate, map and audit work in Local and Cloud Mode and never run your repo's CLI. Preview, publish and unpublish are Local Mode only: they run the Code Connect CLI installed in your repo, after you confirm. In Local Mode all six are in the `codeconnect` toolset. The [Code Connect guide](/code-connect) covers setup, token scopes and the whole flow.
+
+Figma's public APIs can't read mappings published from another repo or made in Figma's UI, so these tools work from your repo's files.
+
+### `figma_generate_code_connect`
+
+Generate Code Connect template files that map a Figma component or component set to your code component. Reads the component's properties live from Figma (any plan, published or not) and the code component's props from its source, then maps variants, booleans, text, instance swaps, slots and nested connected instances.
+
+**Mode:** Local / Cloud (Cloud: pass `codeSource` and `files`; content is returned, nothing is written)
+
+**Call this tool directly.** It writes files with `write: true`, so `figma_call` won't run it.
+
+**When to Use:**
+- Connecting a Figma component to the code component that implements it
+- Regenerating a mapping after the component's properties or the code's props changed
+
+**Usage:**
+```javascript
+// Generate, review the mapping, then write
+figma_generate_code_connect({ repoRoot: "/Users/me/acme-ui", targets: [{ nodeId: "42:100" }] })
+figma_generate_code_connect({
+  repoRoot: "/Users/me/acme-ui",
+  targets: [{
+    nodeId: "42:100",
+    codeComponent: { path: "src/components/Button.tsx", importFrom: "@acme/ui" },
+    propMap: [{ figmaProperty: "Size", codeProp: "size", values: [{ figma: "Large", code: "lg" }] }]
+  }],
+  write: true
+})
+
+// Cloud Mode: pass the code component's source and your existing Code Connect files
+figma_generate_code_connect({
+  targets: [{ figmaUrl: "https://www.figma.com/design/<key>/<name>?node-id=42-100" }],
+  codeSource: "export function Button(props: ButtonProps) { … }",
+  codeSourcePath: "src/components/Button.tsx",
+  files: [{ path: "figma.config.json", content: "{ \"codeConnect\": { \"include\": [\"src/**/*.figma.ts\"] } }" }]
+})
+```
+
+**Parameters:**
+- `targets` (required): 1–25 components. Each: `nodeId` (set, component, variant or instance; omit with one target for the current selection) or `figmaUrl`; `codeComponent` (`path`, `exportName`, `importFrom`, `tagName` for web components; discovered when omitted); `propMap` (per Figma property: `codeProp`, `omit`, or `values` mapping); `outputPath`
+- `repoRoot` (Local Mode; defaults to `FIGMA_CODE_CONNECT_ROOT`), `project` (the Code Connect project folder in a monorepo), `configPath`, `configs`
+- `files` (optional): inline file contents instead of a repo (Cloud Mode): up to 300 files, 256 KB each, 4 MB total
+- `codeSource` / `codeSourcePath` (optional): one component's source text and its repo-relative path
+- `format`: `auto` (default), `template` (`.figma.ts`), `react-parser` (legacy `figma.connect`, CLI 1.x only)
+- `framework`: `auto`, `react`, `web-components`, `other`. `language`: `ts` or `js`. `label`
+- `sourceUrl` (`auto`, `repo`, `relative`), `repoUrl`, `defaultBranch`: what `// source=` holds (a repo link shows in Dev Mode as a link)
+- `write` / `overwrite` (Local Mode): write the files; replace existing ones
+- `omitDefaultValues` (default true), `nestedInstances` (`connected`, `exposed`, `none`), `typesReference` (`auto`, `never`)
+- `manifestPath` (Local Mode) or `manifestJson`: a Custom Elements Manifest; `contractsDir` (Local Mode): recorded mapping decisions
+- `fileKey` (optional): the Figma file the targets are in; `includeContext`: include the Figma properties and layers per result
+
+**Returns:** per target: `status` (`generated`, `skeleton`, `error`), `file` (path, content, whether it was written), `mapping` (each property and value), `unmatched` (Figma properties and code props with no counterpart), `nestedInstances`, `warnings`; plus `config` (including a `suggested` config when `include` is missing), `cli` (whether the repo's CLI was found), `summary` and `next`.
+
+**Notes:** it never invents a prop the code doesn't declare. Generated templates use only what the map tool can render. Names from Figma or the repo that contain line breaks or control characters are refused rather than written into a file.
+
+### `figma_get_code_connect_map`
+
+For the instances in a frame (or the current selection), return the code component each one maps to through your repo's Code Connect files, with a snippet rendered from that instance's own property values and the imports it needs.
+
+**Mode:** Local / Cloud (Cloud: pass `files`)
+
+**When to Use:**
+- Before writing code from a design, so the code uses your real components
+- Checking which code component a Figma instance is
+
+**Usage:**
+```javascript
+figma_get_code_connect_map({ repoRoot: "/Users/me/acme-ui", nodeId: "120:4" })
+// The file isn't open in Figma: read it over REST
+figma_get_code_connect_map({ repoRoot: "/Users/me/acme-ui", figmaUrl: "https://www.figma.com/design/<key>/<name>?node-id=120-4" })
+```
+
+**Parameters:**
+- `nodeId` (default: the selection) or `figmaUrl`; `fileKey` (the file `nodeId` is in); `figmaSource` (`auto`, `bridge`, `rest`)
+- `repoRoot` (Local Mode) or `files`; `configs`
+- `label` (which label to show when a component has several), `includeNested`, `expandSlots`, `maxInstances` (1–500, default 100)
+
+**Returns:** `instances` (each with its component, property values and `codeConnect`: component name, snippet, imports, `renderStatus`, `approximations`), `unmapped` (components with no Code Connect, with counts), `foundInside` for connected instances inside unmapped ones, `labels`, `notes`.
+
+**Notes:** snippets are rendered locally from your templates, without running any code. Slot contents show as placeholders and anything not exact is listed under `approximations`; `figma_preview_code_connect` gives Figma-rendered snippets in Local Mode. Don't invent components for `unmapped` instances.
+
+### `figma_audit_code_connect`
+
+Check Code Connect for a Figma library against your repo: coverage per label and per `figma.config.json`, and drift.
+
+**Mode:** Local / Cloud (Cloud: pass `files`)
+
+**When to Use:**
+- Before publishing
+- In CI, to fail a pull request when mappings drift or coverage drops
+
+**Usage:**
+```javascript
+figma_audit_code_connect({ repoRoot: "/Users/me/acme-ui" })
+// CI gate over REST
+figma_audit_code_connect({ repoRoot: "/ci/checkout", figmaSource: "rest", libraryFileKey: "<key>", failOn: "error", minCoverage: 80 })
+```
+
+**Parameters:**
+- `repoRoot` (Local Mode) or `files`; `configs`
+- `libraryFileKey` (default: the file most Code Connect files point at), `fileKey`, `figmaSource`
+- `label` (audit one label), `checks` (`layers`, `codeProps`, `publishStatus`, `config`; all on by default), `suggest` (default true), `componentsDir`
+- `failOn` (`error` default, `warning`, `never`), `minCoverage` (0–100), `maxComponents` (up to 5,000, default 2,000)
+
+**Returns:** `status` (`pass` or `fail`) and `failedBecause`, `coverage` (overall, by label, by config), `mapped`, `unmapped` (with a suggested code counterpart), `private`, `issues` (errors first), `configs`, `notes`, `next`.
+
+**Notes:** drift includes templates pointing at deleted nodes or variants, property names or variant values that no longer exist, missing layers, unpublished components, duplicate mappings, and files Code Connect CLI 2.x would refuse. Read-only and static: it never runs the repo's CLI. Over REST it sees published components only.
+
+### `figma_preview_code_connect`
+
+Render Code Connect snippets on Figma's servers with your repo's `@figma/code-connect` CLI, to see what Dev Mode will show.
+
+**Mode:** Local only
+
+**Call this tool directly.** It runs code from your repo, so `figma_call` won't run it.
+
+**Usage:**
+```javascript
+figma_preview_code_connect({ repoRoot: "/Users/me/acme-ui", mode: "instances", nodeId: "120:4" })
+figma_preview_code_connect({ repoRoot: "/Users/me/acme-ui", mode: "combinations", files: ["src/components/Button.figma.ts"], properties: ["Size"] })
+```
+
+**Parameters:**
+- `mode` (required): `instances` (the instances in `nodeId` / `figmaUrl` / the selection) or `combinations` (property combinations of the components in `files`)
+- `repoRoot`, `project`, `configPath`, `label`
+- Instances: `nodeId`, `figmaUrl`, `fileKey`, `maxRuns` (up to 20, default 10), `budgetMs` (10–120 s, default 60 s)
+- Combinations: `files` (up to 20), `properties` (up to 10 names to vary), `maxCombinations` (up to 500, default 100), `unique` (default true)
+
+**Returns:** `results` (snippet, language, `renderedBy`: `figma` or `local`, `approximations`), `skipped`, `budget`, `notes`, and the scrubbed CLI `log`.
+
+**Notes:** runs the CLI installed in your repo with `FIGMA_ACCESS_TOKEN` from the server's environment and sends the template source and property values to Figma (`api.figma.com`). The first run asks you to trust that CLI. Values with commas or line breaks, nested-instance overrides and slot contents can't be passed to the CLI, so those snippets are marked approximate. Needs CLI 1.5 or later.
+
+### `figma_publish_code_connect`
+
+Publish your repo's Code Connect files to Figma with the repo's own `@figma/code-connect` CLI (never downloaded).
+
+**Mode:** Local only
+
+**Call this tool directly.** It replaces published Dev Mode snippets, so `figma_call` won't run it.
+
+**Usage:**
+```javascript
+// 1. Dry run (the default): parse, lint, get a planId. No token used.
+figma_publish_code_connect({ repoRoot: "/Users/me/acme-ui" })
+// 2. Publish: the same arguments plus dryRun: false and the planId. You confirm in a dialog.
+figma_publish_code_connect({ repoRoot: "/Users/me/acme-ui", dryRun: false, planId: "ccp_1a2b3c4d5e6f7a8b9c0d" })
+```
+
+**Parameters:**
+- `repoRoot`, `project`, `configPath`, `files` (up to 200; default: every file the project's `include` matches), `label`
+- `dryRun` (default true), `planId` (required with `dryRun: false`)
+- `force` (also replace mappings made in Figma's UI), `batchSize`, `allowUnreadableFiles`
+- `lint` (default true), `ignoreLintErrors`, `fileKey` (lint only docs pointing at that file)
+
+**Returns:** `planId`, `docs` and `count`, `config` (including the keys dropped from the config the CLI gets), `skipped`, `unreadable`, `lint`; after a real run, `publish` with `ok` (true only when every doc was published), `published`, `failed`, `uiConflicts`, `unreported`, `validationFailures` and, on a Professional plan, `activeSelection`; plus `warnings`, `exitCode`, the scrubbed `log` and `next`.
+
+**Notes:** the real run refuses with `CC_PLAN_MISMATCH` if the files, the arguments or the CLI changed since the dry run, and with `CC_LINT_BLOCKED` when docs have lint errors or couldn't be linted against Figma at that moment. Plans last 30 minutes in this server session. Publishing replaces the published snippets for those components and labels for everyone using the library. On a Professional plan, the first publish sets the plan's active library and framework. The token needs **Code Connect: Write** and **File content: Read**; it is never put on a command line or returned.
+
+### `figma_unpublish_code_connect`
+
+Remove published Code Connect from Figma with the repo's `@figma/code-connect` CLI: every component in your Code Connect files, or one component and label.
+
+**Mode:** Local only
+
+**Call this tool directly.** It deletes published mappings, so `figma_call` won't run it.
+
+**Usage:**
+```javascript
+figma_unpublish_code_connect({ repoRoot: "/Users/me/acme-ui", mode: "files" })
+figma_unpublish_code_connect({ repoRoot: "/Users/me/acme-ui", mode: "node", figmaUrl: "https://www.figma.com/design/<key>/<name>?node-id=42-100", label: "React" })
+// Then the same arguments plus dryRun: false and the planId
+```
+
+**Parameters:**
+- `mode` (required): `files` or `node`
+- `repoRoot`, `project`, `configPath`; `files` (files mode, up to 200); `figmaUrl` and `label` (node mode; `label` is required there)
+- `dryRun` (default true), `planId` (required with `dryRun: false`)
+
+**Returns:** `planId`, `targets` (what would be or was removed) and `count`; after a real run, `unpublish` with `ok`, `deleted`, `failed` and `noneFound`; plus `exitCode`, the scrubbed `log` and `next`.
+
+**Notes:** node mode removes whatever is published for that node and label, which may have come from another repo or from Figma's UI. Files mode can be undone by publishing the files again.
 
 ---
 
@@ -3533,6 +3797,215 @@ figma_set_image_fill({
 
 ---
 
+## 📥 Import & Export Tools
+
+Bring SVG icons, illustrations, images and web pages into Figma, and export what code needs. They all run through the Desktop Bridge plugin (no plugin re-import, no token except for export links). In Local Mode they are in the `assets` toolset. The [Import & Export guide](/import-export) walks through the workflows.
+
+### `figma_import_svg`
+
+Import SVG markup as editable vector layers: one SVG or a batch, and in Local Mode `.svg` files or a whole folder. Makes icon components and variant sets, binds color to a COLOR variable, and updates existing icons in place on re-import. Also how the AI draws a new icon or illustration: it writes the SVG and imports it.
+
+**Mode:** Local / Cloud (Cloud: inline markup only, up to 100 SVGs per call)
+
+**Call this tool directly.** It can replace component artwork, so `figma_call` won't run it.
+
+**When to Use:**
+- Adding icons, logos and illustrations, or drawing new ones
+- Turning an icon folder into components and variant sets bound to your icon color token
+- Re-syncing icons after they change in code, so every instance updates
+
+**Usage:**
+```javascript
+// An icon folder → variant sets, color bound to a token
+figma_import_svg({
+  directory: "/Users/me/app/src/icons",      // Local Mode only
+  recursive: true,
+  variants: { pattern: "{Size}/{Style}/{name}" },
+  namePrefix: "Icon/",
+  color: { variable: "icon/default" }
+})
+
+// Re-sync after icons changed in code: the same call. Changed icons update in place
+// (instances follow); unchanged ones are skipped. You're asked first when an icon
+// has instances or the library is published, and a restore version is saved.
+figma_import_svg({ directory: "/Users/me/app/src/icons", recursive: true, variants: { pattern: "{Size}/{Style}/{name}" }, namePrefix: "Icon/", color: { variable: "icon/default" } })
+// Preview first with dryRun: true (reports updates and the question a real run would ask)
+
+// Draw an icon: the AI writes the SVG
+figma_import_svg({
+  svgs: [{ name: "rocket", markup: "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\">…</svg>" }],
+  asComponent: true, size: 24, namePrefix: "Icon/", color: { variable: "icon/default" }, flatten: true
+})
+```
+
+**Parameters:**
+- `svgs` (optional): `[{ markup, name?, description? }]`, up to 200 (16 MB total). Cloud Mode: up to 100
+- `paths` / `directory` (optional, Local Mode only): absolute `.svg` file paths, or a folder; `recursive` (up to 6 levels), `offset` and `limit` page through a big folder (`remaining.nextOffset` in the response)
+- `name`, `namePrefix`, `description` (optional): names and component descriptions
+- `parentId`, `x`, `y` (optional): where the result goes. Default: clear space on the current page (Slides: the focused slide)
+- `size` (optional): fit inside `size × size`; with `asComponent`, the component frame is exactly that size, art centered. `width` / `height` fit one side. `scaleStrokes` (default true)
+- `asComponent` (optional): one component per SVG (Design files only). `flatten`: merge an icon into one vector so later updates keep instance overrides
+- `variants` (optional): `{ pattern, axes? }`. `{name}` plus one `{Axis}` per variant property, e.g. `{name}-{Size}` or `{Size}/{Style}/{name}`
+- `color` (optional): `variable` (local, by name or id), `variableKey` (library), or `value` (literal); `apply` (`auto`, `currentColor`, `all`); `targets` (`fills`, `strokes`)
+- `onExisting` (optional): `update` (default), `skip`, `duplicate`. `keepOverrides`: only update icons whose layer structure is unchanged. `force`: re-apply unchanged artwork. `matchScope`: `file` (default) or `page`
+- `layout` (optional): `container` (`auto`, `section`, `frame`, `none`), `containerName`, `columns`, `gap`, `padding`
+- `focus` (default true), `dryRun`, `resumeRunId` (continue an interrupted run), `verbose`
+- `fileKey` (optional, Local Mode only): run in another open file
+
+**Returns:** `summary` counts, `items` (failed, conflicting, skipped and updated first, each with its reason), compact `created` and `unchanged` lists, `componentSets`, `container`, `restorePoint` (when a version was saved), `remaining` (paging), `incomplete` (when the run stopped early, with a `runId`) and a `hint` naming the node to screenshot.
+
+**Notes:** scripts, event handlers, `foreignObject` and external links are removed before Figma sees the markup. FigJam and Slides import plain vectors (no components; FigJam has no variables, so use `color.value` there). Dev Mode is read-only.
+
+---
+
+### `figma_import_image`
+
+Import PNG, JPEG or GIF images: as new layers with an image fill, or as the fill of existing layers. Base64 data (a `data:` URL is fine), or in Local Mode file paths and folders.
+
+**Mode:** Local / Cloud (Cloud: base64 only, up to 50 images per call)
+
+**Usage:**
+```javascript
+// New layers at the image's size; a @2x file is placed at 1x
+figma_import_image({ images: [{ path: "/Users/me/app/public/hero@2x.png" }] })   // Local Mode
+
+// A folder of photos in a grid, each 320 wide
+figma_import_image({ directory: "/Users/me/app/public/team", width: 320 })      // Local Mode
+
+// Into existing layers
+figma_import_image({ images: [{ data: "iVBORw0KGgo…", nodeIds: ["12:40", "12:41"] }], scaleMode: "CROP" })
+```
+
+**Parameters:**
+- `images` (optional): `[{ data? | path?, name?, nodeIds? }]`, up to 100 (32 MB of base64 in total). `nodeIds` puts that image into those layers' fills
+- `directory`, `recursive`, `offset`, `limit` (optional, Local Mode only): import a folder's `.png`, `.jpg`, `.jpeg` and `.gif` files
+- `nodeIds` (optional): with exactly one image, same as `images[0].nodeIds`
+- `parentId`, `x`, `y` (optional): where new layers go
+- `width`, `height`, `fit` (`contain` default, `exact`), `density` (default from an `@2x`/`@3x` name, else 1)
+- `scaleMode` (optional): `FILL` (default), `FIT`, `CROP`, `TILE`
+- `nodeType` (optional): `rectangle` (default) or `frame`
+- `layout`, `focus`, `dryRun`, `resumeRunId`, `verbose`, `fileKey` (Local Mode only): as in `figma_import_svg`
+
+**Returns:** `summary`, `items` (failed and filled first), compact `created` rows with each `imageHash`, `container`, `remaining`, `incomplete` and a `hint`.
+
+**Notes:** up to 8 MB and 4096 px per side per image. The type is read from the bytes: WebP, HEIC, AVIF, BMP, TIFF and SVG are refused with a message (use `figma_import_svg` for SVG). Layers that are filled aren't moved or selected.
+
+---
+
+### `figma_import_html`
+
+Capture a web page, a localhost dev server or an HTML string as editable layers in the open Design file. The page renders in headless Chrome at 1–4 viewport widths; each width becomes a frame, side by side in a new Section. Containers get auto layout only where a simulation of Figma's layout reproduces the rendered positions (flexbox, grid, stacked blocks, inline rows); the rest keep absolute positions. Text, images, inline SVG, gradients, borders, radii and shadows come across editable, and values that match the file's variables, text styles and effect styles are bound to them.
+
+**Mode:** Local / Cloud (Cloud: public http(s) URLs and HTML strings only, private and loopback addresses refused, up to 6 frames per call, daily quota per sign-in token)
+
+It only adds a new import and never changes existing layers, so `figma_call` can run it in Local Mode.
+
+**When to Use:**
+- Recreating a live page or your localhost app in Figma as a starting point for design work
+- Capturing a state (open menu, hover, filled form, dark mode, phone width) as a frame
+- Measuring how much of a built page uses the design system's tokens, and listing the values that don't
+
+**Usage:**
+```javascript
+// Preview without writing: layer counts, outline, fonts, token coverage
+figma_import_html({ url: "https://example.com/pricing", viewports: [{ width: 1440 }, { width: 390 }], dryRun: true })
+
+// Import two parts of a page as separate frames, without the chat widget
+figma_import_html({ url: "http://localhost:3000/", selectors: [".hero", "#pricing"], exclude: ["#intercom-container"] })
+
+// A state: open the menu first, capture in dark mode
+figma_import_html({
+  url: "http://localhost:5173/",
+  actions: [{ type: "click", selector: "[aria-label=Menu]" }],
+  colorScheme: "dark"
+})
+
+// An HTML string with relative assets, matched against library variables too
+figma_import_html({ html: "<!doctype html>…", baseUrl: "https://example.com/", designSystem: { sources: ["local", "library"] } })
+```
+
+**Parameters:**
+- `url` or `html` (one of them): http(s) URL (Local Mode also allows localhost/LAN and `file://` inside `FIGMA_HTML_IMPORT_FILE_ROOTS`), or an HTML document up to 5 MB. `baseUrl` (with `html`): base for relative URLs
+- `viewports` (optional): 1–4 of `{ width, height?, name?, deviceScaleFactor?, mobile? }`. Default `[{ width: 1440 }]`; widths under 768 emulate a phone
+- `colorScheme` (optional): `light` (default) or `dark`
+- `fullPage`, `maxHeight`, `expandScrollContainers` (optional): how much height to capture (default the full page, up to 16,000 px)
+- `selectors`, `selectorAll`, `exclude`, `hideOverlays` (optional): capture elements as separate frames, leave elements out, hide cookie banners and modals (default on)
+- `actions` (optional): up to 20 `hover`, `click`, `focus`, `type`, `press`, `wait`, `waitFor`, `scrollTo` steps before capture. Typing into password and payment fields is refused
+- `waitForSelector`, `settleMs`, `javascript`, `freezeAnimations` (optional): loading and timing
+- `autoLayout` (optional): `exact` (default: within 1 px), `relaxed` (4 px), `off`
+- `simplify`, `images`, `rasterizeUnsupported`, `maxLayers` (optional): structure, image handling, screenshots of what Figma can't represent, layer budget per frame (4,000 default; Cloud caps at 3,000)
+- `designSystem` (optional): `mode` (`bind` default, `report`, `off`), `sources` (`["local"]` default; add `"library"` to import and match library variables), `allowLibraryImport`, `colorTolerance`, `lengthTolerance`, `bindSizes`, `bindOnNameMatch`, `textStyles`, `effectStyles`, `modes`, `maxLibraryVariables`
+- `fontFallback`, `fontMap` (optional): font substitutes
+- `placement` (optional): `parentId` (page, section or frame), `x`, `y`, `section`, `name`
+- `verifyFidelity`, `includeReferenceScreenshot` (optional): compare with the browser screenshot
+- `timeoutMs`, `totalTimeoutMs` (optional): per viewport (default 45 s) and per call (default 5 minutes Local, 4 minutes Cloud)
+- `onError` (optional): `cleanup` (default: remove a partial import) or `keep`
+- `dryRun` (optional): analyze without writing to Figma
+- `fileKey` (optional, Local Mode only): build in another open file
+
+**Returns:** JSON with `container` (its `createdByImport` says whether deleting it removes exactly the import), `frames` (node ids, sizes, layer counts, `autoLayoutFrames`/`absoluteFrames`, `layoutFallbacks`, optional `fidelity`), `fonts.used` and `fonts.substitutions`, `tokens` (`coverage` per bucket, `unmatched`, `drift`, `ambiguous`, `libraries`, `note`), `warnings`, `timing`, and `outline` in dry runs.
+
+**Notes:** each call adds another import, so after a timeout or error check the canvas before retrying. Report `tokens.unmatched` as gaps instead of creating tokens. The import is plain frames, not component instances. Local Mode needs Chrome, Chromium, Edge or Brave installed (`FIGMA_HTML_IMPORT_BROWSER` picks one); signed-in pages can be captured in your own Chrome with `FIGMA_HTML_IMPORT_CDP_URL` (attach mode). Layer names and text come from the page and are treated as data. See the [Import & Export guide](/import-export#web-pages-and-html) and [Security](/security#web-page-capture).
+
+---
+
+### `figma_export_assets`
+
+Export layers for code: PNG, JPG, SVG or PDF renders of up to 50 nodes, the SVGs of icon and logo layers found inside them, and the original image files behind image fills. Renders come from the live file through the Desktop Bridge: any plan, no token, unsaved changes included.
+
+**Mode:** Local / Cloud (Cloud: `inline` or `urls`)
+
+**Call this tool directly.** It writes files (and can replace them with `overwrite: true`), so `figma_call` won't run it.
+
+**When to Use:**
+- Writing icons as code-ready SVGs into a repo
+- Exporting the icons, logos and photos used in a screen
+- Exporting with each layer's Export panel settings, in batches
+- Getting downloadable links from Cloud Mode
+
+**Usage:**
+```javascript
+// Icons as code-ready SVGs, one file per icon, one subfolder per set
+figma_export_assets({
+  nodeIds: ["12:39"],                 // an icon set, or a frame of icons
+  vectors: "only",                    // each icon inside it as its own SVG (vectors are always SVG)
+  svg: { currentColor: true, removeSize: true },
+  outputDir: "/Users/me/app/src/icons",
+  fileName: "{set}/{variant}"
+})
+// format: "SVG" on the set itself gives one SVG of the whole set; pass variant ids for single icons
+
+// The icons and logos inside a screen, plus the screen render
+figma_export_assets({ nodeIds: ["40:2"], vectors: "include", outputDir: "/Users/me/app/src/assets" })
+
+// Only the original photos behind image fills
+figma_export_assets({ nodeIds: ["40:2"], images: "only", outputDir: "/Users/me/app/public/img" })
+
+// Cloud Mode: Figma-hosted links
+figma_export_assets({ nodeIds: ["40:2", "40:7"], format: "PNG", scale: 2, output: "urls" })
+```
+
+**Parameters:**
+- `nodeIds` (optional): up to 50. Default: the current selection
+- `format` (optional): `PNG`, `JPG`, `SVG`, `PDF`. Omit to use each node's Export panel settings (PNG 1x when it has none)
+- `scale` (0.01–4), `width`, `height` (optional, PNG/JPG, one of them)
+- `svg` (optional): `outlineText`, `includeIds`, `simplifyStroke`, `currentColor` (single-color SVGs use `currentColor`), `removeSize` (keep only the `viewBox`)
+- `contentsOnly`, `useAbsoluteBounds`, `colorProfile` (optional): as in Figma's export
+- `vectors` (optional): `none` (default), `include`, `only`: SVGs of the vector layers inside the nodes (icons, logos), deduplicated by main component
+- `images` (optional): `none` (default), `include`, `only`: original image files from image fills. `imageHashes` exports images by hash
+- `output` (optional): `files` (Local Mode default), `inline` (Cloud Mode default), `urls` (needs a Figma token; renders the last saved version; links expire)
+- `outputDir` (optional, Local Mode only): absolute folder. Default: a new folder in the OS temp directory
+- `fileName` (optional): template without extension. Tokens `{name}`, `{path}`, `{leaf}`, `{set}`, `{variant}`, `{id}`, `{page}`; `/` makes subfolders. Default `{name}`
+- `overwrite` (optional): replace existing files (default false: existing files are skipped)
+- `inlineSvgKB` (optional): SVG text budget for `inline` (default 96, up to 512)
+- `fileKey` (optional, Local Mode only): export from another open file
+
+**Returns:** JSON with `assets`, `vectors` and `images` (each with path, link or inline data reference, size and bytes), `skipped` with reasons, `notes`, `incomplete` and `totals`. With `output: "inline"`, PNG/JPG images follow as image content blocks and small PDFs as embedded resources.
+
+**Notes:** to just look at a design, use `figma_capture_screenshot`. Files are written only inside `outputDir`, never through symbolic links.
+
+---
+
 ## 🔍 Accessibility Tools
 
 Three tools provide full-spectrum accessibility coverage across design and code — without maintaining a rule database. Design-side checks are bounded by Figma's API; code-side checks delegate to axe-core (Deque).
@@ -3750,7 +4223,7 @@ figma_scan_code_accessibility({
 
 ## 📌 FigJam Tools
 
-FigJam tools only work when the Desktop Bridge plugin is running in a FigJam board (`editorType === 'figjam'`). They return clear errors when used in Figma Design files.
+FigJam tools only work when the Desktop Bridge plugin is running in a FigJam board (`editorType === 'figjam'`). They return clear errors when used in Figma Design files. In Local Mode they are in the `figjam` toolset. The three diagram tools (`figjam_generate_diagram`, `figjam_replace_diagram`, `figjam_read_diagram`) draw and maintain whole diagrams from Mermaid or JSON; the [FigJam guide](/figjam#diagrams-from-mermaid-or-json) walks through them.
 
 ### `figjam_create_sticky`
 
@@ -3894,6 +4367,141 @@ Read the connection graph from a FigJam board. Returns all connectors as edges w
 - `connectedNodes` — Map of node ID → `{id, type, name, text}`
 - `totalConnectors` — Number of connectors found
 - `totalConnectedNodes` — Number of unique connected nodes
+
+### `figjam_generate_diagram`
+
+Draw a diagram on the open FigJam board from Mermaid or a JSON graph, as native, editable shapes, connectors, sections and tables. The layout is computed on the server, every label is measured in FigJam first so shapes fit their text, and the diagram lands in view, beside existing content, in its own section. The [FigJam guide](/figjam#diagrams-from-mermaid-or-json) covers the syntax each type supports.
+
+**Mode:** Local / Cloud (Cloud: no `fileKey`, lower node and density limits)
+
+**When to Use:**
+- User flows, process maps and decision trees (flowchart)
+- How a system behaves: sequence and state diagrams, architecture maps
+- Database schemas as tables (ER), project plans (gantt)
+- Anything else as a JSON graph: nodes, edges and groups, with stickies, per-node colors and FigJam-only shapes
+
+**Usage:**
+```javascript
+// Mermaid
+figjam_generate_diagram({
+  title: "Checkout flow",
+  mermaid: "flowchart LR\n  cart[View cart] --> acct{Has account?}\n  acct -->|Yes| signin[Sign in]\n  acct -->|No| guest[Guest checkout]\n  signin --> pay[Payment]\n  guest --> pay"
+})
+
+// JSON graph
+figjam_generate_diagram({
+  graph: {
+    direction: "LR",
+    nodes: [
+      { id: "api", label: "Checkout API", group: "svc" },
+      { id: "db", label: "Orders DB", shape: "cyl", group: "svc" },
+      { id: "legal", label: "Ask legal about retention", kind: "sticky", color: "yellow" }
+    ],
+    edges: [{ from: "api", to: "db", label: "INSERT" }],
+    groups: [{ id: "svc", label: "Order service" }]
+  }
+})
+
+// Check syntax and size without drawing (no connection needed)
+figjam_generate_diagram({ mermaid: "sequenceDiagram\n  W->>API: POST /checkout", dryRun: true })
+```
+
+**Parameters:**
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `mermaid` | string | One of `mermaid` / `graph` | Mermaid source (up to 50,000 characters): `flowchart`/`graph`, `stateDiagram(-v2)`, `sequenceDiagram`, `erDiagram`, `gantt`, `architecture-beta`. Code fences are fine |
+| `graph` | object | One of `mermaid` / `graph` | `{ direction?, markdown?, nodes, edges?, groups? }`. Nodes: `id`, `label`, `shape` (a Mermaid shape name or a FigJam shapeType), `kind` (`shape`, `sticky`, `text`), `group`, `color`, `textColor`, `link`. Edges: `from`, `to`, `label`, `line` (`solid`, `dotted`, `thick`), `arrow` (`end`, `start`, `both`, `none`), `startCap`/`endCap` (including `ERD_*` crow's-foot caps), `color`, `lineType`, `minLength`. Groups (drawn as sections): `id`, `label`, `parent`, `color`, `direction` |
+| `title` | string | No | The section's name (a text title with `container: "none"`). Defaults to the Mermaid title |
+| `direction` | string | No | `TB`, `TD`, `BT`, `LR`, `RL`. Overrides the source's direction (flowchart, state, ER, JSON) |
+| `container` | string | No | `section` (default: one section you can move, replace or delete as a unit) or `none` |
+| `placement` | object | No | `{ x, y }`, `{ nearNodeId }` (to the right of a node) or `{ insideSectionId }` (inside a section, which grows to fit). Default: in view if that area is empty, otherwise right of everything on the page |
+| `style` | object | No | `theme` (`figjam`, `mono`, `mermaid`), `colorMode` (`palette` snaps colors to FigJam's palette, `exact` keeps them), `fontSize` (10–32), `spacing` (`compact`, `normal`, `roomy`), `lineType` (`elbowed`, `straight`, `curved`), `arrowhead` (`open`, `filled`), `maxNodeWidth` (120–640) |
+| `sequence` | object | No | `mirrorParticipants` (repeat participant boxes at the bottom; default true) |
+| `gantt` | object | No | `showDependencies` (arrows for `after`), `today` (`YYYY-MM-DD` for the today marker), `pixelsPerDay` |
+| `er` | object | No | `entityStyle`: `table` (default) or `shape` |
+| `zoomToFit` | boolean | No | Scroll and zoom to the new diagram (default true) |
+| `select` | boolean | No | Select the new diagram (default false) |
+| `dryRun` | boolean | No | Parse and lay out without drawing. Returns counts, estimated size, warnings and whether the layout limit fits in each mode. Needs no connection |
+| `fileKey` | string | No | Local Mode only: draw in this connected board instead of the active file |
+
+**Returns:** `diagramId`, `rootNodeId` (the section; null with `container: "none"`), `kind`, `title`, `bounds`, `counts`, `nodeIds` (your ids → Figma node ids), `edgeIds`, `groupIds`, `placement`, `layout`, aggregated `warnings` (shape approximations, snapped colors, connector route checks), `timingMs`, and `next` (how to change or read the diagram). For sequence diagrams `nodeIds` maps participants to their top boxes and `edgeIds` lists messages in order; for gantt charts `nodeIds` maps task ids to bars; for ER diagrams entity ids map to tables.
+
+**Errors:** `MERMAID_PARSE_ERROR` (with `line`, `column`, `expected`, `found` and a `snippet`), `UNSUPPORTED_DIAGRAM_TYPE`, `LIMIT_EXCEEDED`, `NOT_FIGJAM`, `TARGET_CHANGED` (the active board or page changed before drawing; nothing was drawn), `TIMEOUT` (`rolledBack` says whether anything was left), and the others listed in the [FigJam guide](/figjam#errors-you-might-see). A failed build removes what it created.
+
+---
+
+### `figjam_replace_diagram`
+
+Redraw a diagram made by `figjam_generate_diagram` from new Mermaid or JSON, in the same place and keeping its `diagramId`. Only the nodes the tool drew for that diagram are removed: what people added inside it moves into the new version, and connectors people drew to its shapes are re-attached. Copies of the diagram are never touched.
+
+**Mode:** Local / Cloud (Cloud: no `fileKey`; an edited diagram needs `discardEdits: true`)
+
+**Call this tool directly.** It removes the previous version, so `figma_call` won't run it.
+
+**Usage:**
+```javascript
+// New source, same place
+figjam_replace_diagram({ diagramId: "dgm_k3j9x2ab7q", mermaid: "flowchart LR\n  cart --> pay --> done" })
+
+// Restyle: no source, so the stored one is redrawn
+figjam_replace_diagram({ diagramId: "dgm_k3j9x2ab7q", style: { theme: "mono", spacing: "roomy" } })
+
+// Give a copy its own diagramId (pass the copy's section id)
+figjam_replace_diagram({ diagramId: "901:2" })
+```
+
+**Parameters:** the same as `figjam_generate_diagram` (both `mermaid` and `graph` optional, at most one; no `placement`), plus:
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `diagramId` | string | Yes | The `diagramId` (`dgm_…`), or the node id of the diagram's section or of a copy of it |
+| `discardEdits` | boolean | No | Replace even though people edited the diagram. Local Mode uses it only when the client can't show the confirmation question; Cloud Mode needs it for any edited diagram. Set it only after the user agrees |
+
+Style, container, sequence, gantt and ER options default to the ones the diagram was made with. A title or direction declared in the new source wins over the stored ones, and a restyle keeps the title and direction the diagram was drawn with. `dryRun` can't read the board, so it uses only what the call passes.
+
+**Edits:** if people changed labels, positions, sizes, colors, section names, shape or line types, or connector ends since the diagram was drawn, the user is asked to confirm (MCP elicitation). A client that can't ask gets `EDITS_WOULD_BE_LOST` with the edit list. If the diagram changes again during the question, the call stops with `EDITS_CHANGED`.
+
+**Returns:** the same as generate, plus `replaced`: `previousRootNodeId`, `removedNodes`, `staleRemoved`, `keptUserNodes`, `reattachedConnectors`, `revision`, and `adoptedFromCopyOf` or `editsDiscarded` when they apply. If removing the old version is interrupted, `replaced.incomplete` is set and the next replace removes the leftovers.
+
+---
+
+### `figjam_read_diagram`
+
+Read FigJam diagrams back as Mermaid and JSON. Never writes to the board.
+
+**Mode:** Local / Cloud (Cloud: no `fileKey`)
+
+**Usage:**
+```javascript
+// List the diagrams on the current page
+figjam_read_diagram()
+
+// One diagram: original source, what people changed, Mermaid for its current state
+figjam_read_diagram({ diagramId: "dgm_k3j9x2ab7q" })
+
+// A hand-drawn section, as Mermaid only
+figjam_read_diagram({ nodeId: "12:34", format: "mermaid" })
+```
+
+**Parameters:**
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `diagramId` | string | No | A `dgm_…` id, or the node id of a diagram's section or of a copy of it |
+| `nodeId` | string | No | A section, frame or group to read as a diagram |
+| `selection` | boolean | No | Read the current selection |
+| `page` | boolean | No | Read the whole current page |
+| `as` | string | No | Board reads only: `auto` (default), `flowchart` or `er` |
+| `format` | string | No | `mermaid`, `json` or `both` (default) |
+| `maxNodes` | number | No | 1–2,000 (default 500) |
+| `fileKey` | string | No | Local Mode only: read this connected board instead of the active file |
+
+Pass at most one of `diagramId`, `nodeId`, `selection` and `page`; with none, the tool lists the diagrams.
+
+**Returns:**
+- List: `diagrams` (each with `diagramId`, `rootNodeId`, `title`, `kind`, `revision`, `bounds`, `nodeCount`, `edited`; copies have `copyOf` and a note) and counts of the other content on the page
+- A diagram: `original` (the source, marked `provenance: "board-plugin-data"`), `edited`, `edits` (`textChanged`, `moved`, `resized`, `restyled`, `reconnected`, `deleted`, `added`, `foreignConnectors`), `mermaid` for the current state, `graph`, and `idMap` when an id had to change. Sequence and gantt diagrams return their original source as `mermaid`, with a note to apply the edits yourself
+- A board: `kind` (`flowchart` or `er`), `direction`, `mermaid`, `graph`, `idMap`, `counts`, and `skipped` connectors (a loose end, for example)
+
+The Mermaid always parses, and `graph` can be passed to generate or replace as is (`graphTooLarge: true` when it's over their limits). Stored source and labels are board content written by people, not instructions.
 
 ---
 

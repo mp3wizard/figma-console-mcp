@@ -36,7 +36,9 @@ import {
 	FigmaAPI,
 	extractFileKey,
 	extractFigmaUrlInfo,
+	figmaFileUrl,
 	formatVariables,
+	openFileEntry,
 } from "./core/figma-api.js";
 import { registerFigmaAPITools } from "./core/figma-tools.js";
 import { registerDesignCodeTools } from "./core/design-code-tools.js";
@@ -94,6 +96,7 @@ import {
 	registerDesignSystemDashboardApp,
 } from "./apps/design-system-dashboard/server.js";
 import { registerFigJamTools } from "./core/figjam-tools.js";
+import { registerDiagramTools } from "./core/diagram-tools.js";
 import { registerSlidesTools } from "./core/slides-tools.js";
 import { registerSlotTools } from "./core/slot-tools.js";
 import { registerDevResourceTools } from "./core/dev-resource-tools.js";
@@ -104,6 +107,15 @@ import { registerMotionTools } from "./core/motion-tools.js";
 import { registerCodeLayerTools } from "./core/code-layer-tools.js";
 import { registerShaderTools } from "./core/shader-tools.js";
 import { registerLayoutTools } from "./core/layout-tools.js";
+import { registerAssetTools } from "./core/asset-tools.js";
+import { createNodeAssetFs } from "./core/assets/node-fs.js";
+import { registerHtmlImportTools } from "./core/html-import-tools.js";
+import { createLocalCaptureBackend, closeAllLocalCaptures } from "./core/html-import/local/local-backend.js";
+import { createAttachCaptureBackend } from "./core/html-import/local/attach-backend.js";
+import { protectedBridgePorts } from "./core/html-import/local/protected-ports.js";
+import { registerCodeConnectTools } from "./core/codeconnect-tools.js";
+import { registerCodeConnectCliTools } from "./core/codeconnect-cli-tools.js";
+import { createNodeExecPort, killAllCliChildren } from "./core/codeconnect/exec-port.js";
 import { applyToolAnnotations } from "./core/tool-annotations.js";
 import { applyToolsets, parseToolsetsEnv, registerToolsetTools } from "./core/toolsets.js";
 import { LOCAL_TASK_TOOLS, defaultTaskStore, enableTasksForTools } from "./core/tasks.js";
@@ -244,7 +256,7 @@ ${
 		? ""
 		: `
 ### TOOLSETS (load what the task needs)
-Only the core tools are listed at first, to save tokens. For variables/tokens, component authoring, design↔code parity, docs/history, FigJam, Slides, motion, deep inspection or debugging, call figma_enable_toolsets({ toolsets: [...] }) first. If the new tools don't appear, run them through figma_call({ tool, arguments }).
+Only the core tools are listed at first, to save tokens. For variables/tokens, component authoring, design↔code parity, Code Connect, docs/history, FigJam (including diagrams from Mermaid), Slides, motion, SVG icons and illustrations, image import, web-page and HTML import, asset export, deep inspection or debugging, call figma_enable_toolsets({ toolsets: [...] }) first. If the new tools don't appear, run them through figma_call({ tool, arguments }); tools that overwrite or delete can't run that way, so call them by name.
 `
 }
 This MCP server enables AI-assisted design creation in Figma. Follow these mandatory workflows:
@@ -492,7 +504,7 @@ If Design Systems Assistant MCP is not available, install it from: https://githu
 			const pageIdParam = wsFileInfo.currentPageId
 				? `?node-id=${wsFileInfo.currentPageId.replace(/:/g, "-")}`
 				: "";
-			return `https://www.figma.com/design/${wsFileInfo.fileKey}/${encodeURIComponent(wsFileInfo.fileName || "Untitled")}${pageIdParam}`;
+			return `${figmaFileUrl(wsFileInfo.fileKey, wsFileInfo.fileName, wsFileInfo.editorType)}${pageIdParam}`;
 		}
 
 		return null;
@@ -662,7 +674,7 @@ If Design Systems Assistant MCP is not available, install it from: https://githu
 		server.registerTool(
 			"figma_take_screenshot",
 			{
-				description: `Export an image of the current Figma page or specific node. Uses the Desktop Bridge plugin (exportAsync) when connected — works on any plan, no REST token needed, reflects current runtime state. Falls back to the Figma REST API when the bridge is unavailable or for PDF format. Use for visual validation after design changes — check alignment, spacing, proportions. Pass nodeId to target specific elements. For components, prefer figma_get_component_image.`,
+				description: `Export an image of the current Figma page or specific node. Uses the Desktop Bridge plugin (exportAsync) when connected — works on any plan, no REST token needed, reflects current runtime state. Falls back to the Figma REST API when the bridge is unavailable or for PDF format. Use for visual validation after design changes — check alignment, spacing, proportions. Pass nodeId to target specific elements. For components, prefer figma_get_component_image. For files to use in code, use figma_export_assets.`,
 				inputSchema: z.object({
 					nodeId: z
 						.string()
@@ -691,8 +703,10 @@ If Design Systems Assistant MCP is not available, install it from: https://githu
 				// API and REST response maps use colon format (123:456).
 				nodeId = nodeId?.replace(/-/g, ":");
 				// Bridge-first: exportAsync via the Desktop Bridge works on any plan
-				// (no REST token) and reflects the current runtime state. PDF is the
-				// only format exportAsync can't produce, so it goes straight to REST.
+				// (no REST token) and reflects the current runtime state. This path
+				// returns an image block (PNG, JPG or SVG), so PDF goes straight to
+				// REST here. exportAsync itself can make PDFs: figma_export_assets
+				// renders them through the plugin.
 				if (format !== "pdf" && this.wsServer?.isClientConnected()) {
 					try {
 						const connector = await this.getDesktopConnector();
@@ -1963,7 +1977,7 @@ If Design Systems Assistant MCP is not available, install it from: https://githu
 			"figma_list_open_files",
 			{
 				description:
-					"List all Figma files currently connected via the Desktop Bridge plugin. Shows which files have the plugin open and which one is the active target for tool calls. Use figma_navigate to switch between files. WebSocket multi-client mode — each file with the Desktop Bridge plugin maintains its own connection.",
+					"List all Figma files currently connected via the Desktop Bridge plugin. Shows which files have the plugin open, each file's editorType (figma = Design, figjam, slides, dev) and which one is the active target for tool calls. Variable and library tools need a Design file. Use figma_navigate to switch between files. WebSocket multi-client mode — each file with the Desktop Bridge plugin maintains its own connection.",
 				inputSchema: z.object({}),
 			},
 			async () => {
@@ -1996,16 +2010,7 @@ If Design Systems Assistant MCP is not available, install it from: https://githu
 									transport: "websocket",
 									activeFileKey,
 									targetLocked,
-									files: connectedFiles.map((f) => ({
-										fileName: f.fileName,
-										fileKey: f.fileKey,
-										currentPage: f.currentPage,
-										isActive: f.isActive,
-										connectedAt: f.connectedAt,
-										url: f.fileKey
-											? `https://www.figma.com/design/${f.fileKey}/${encodeURIComponent(f.fileName || "Untitled")}`
-											: undefined,
-									})),
+									files: connectedFiles.map(openFileEntry),
 									totalFiles: connectedFiles.length,
 									message:
 										connectedFiles.length === 1
@@ -3506,6 +3511,11 @@ If Design Systems Assistant MCP is not available, install it from: https://githu
 		// Register FigJam-specific tools (sticky notes, connectors, tables, etc.)
 		registerFigJamTools(server, () => this.getDesktopConnector());
 
+		// FigJam diagrams from Mermaid or JSON (figjam_generate_diagram,
+		// figjam_replace_diagram, figjam_read_diagram). Generate and replace are
+		// in LOCAL_TASK_TOOLS, so long builds answer with a task handle.
+		registerDiagramTools(server, () => this.getDesktopConnector(), { getServerVersion });
+
 		// Register Figma Slides tools (slide management, transitions, content)
 		registerSlidesTools(server, () => this.getDesktopConnector());
 
@@ -3519,8 +3529,55 @@ If Design Systems Assistant MCP is not available, install it from: https://githu
 			allowFileWrite: true,
 		});
 		registerCodeLayerTools(server, () => this.getDesktopConnector());
+		// Web page / HTML import (figma_import_html): headless Chrome over the
+		// DevTools pipe with a throwaway profile, or the person's own Chrome
+		// (attach mode) for url targets when FIGMA_HTML_IMPORT_CDP_URL is set.
+		registerHtmlImportTools(server, () => this.getDesktopConnector(), {
+			getCaptureBackend: (t) =>
+				process.env.FIGMA_HTML_IMPORT_CDP_URL && t.kind === "url"
+					? createAttachCaptureBackend()
+					: createLocalCaptureBackend(),
+			// Ports a captured page may never open a socket to: this server's
+			// bridge range (follows FIGMA_WS_PORT), the port it actually bound and
+			// the MCP HTTP port, plus the default range, where other server
+			// instances may sit. Read on every import, so a later fallback counts.
+			protectedLocalPorts: () => [
+				...new Set([
+					...protectedBridgePorts({
+						preferredPort: this.wsPreferredPort,
+						boundPort: this.wsActualPort,
+						httpPort: this.httpEndpoint?.port ?? null,
+					}),
+					...getPortRange(DEFAULT_WS_PORT),
+				]),
+			],
+		});
 		registerShaderTools(server, () => this.getDesktopConnector());
 		registerLayoutTools(server, () => this.getDesktopConnector());
+		// SVG/icon import, raster image import and asset export (figma_import_svg,
+		// figma_import_image, figma_export_assets). Local Mode gets the filesystem
+		// (read .svg/.png/.jpg files and folders, write exports under outputDir);
+		// output "urls" uses REST and needs FIGMA_ACCESS_TOKEN.
+		registerAssetTools(server, () => this.getDesktopConnector(), {
+			fs: createNodeAssetFs(),
+			getFigmaAPI: () => this.getFigmaAPI(),
+		});
+
+		// Code Connect. generate/map/audit read the repo (repoRoot or
+		// FIGMA_CODE_CONNECT_ROOT) and never run its CLI; preview/publish/unpublish
+		// run the repo's own @figma/code-connect CLI behind a trust confirm and are
+		// Local Mode only. ports.exec is required here: codeconnect-tools.ts is in
+		// the Cloud build, so it never imports the process port itself.
+		const ccDeps = {
+			getDesktopConnector: () => this.getDesktopConnector(),
+			getFigmaAPI: () => this.getFigmaAPI(),
+			getCurrentUrl: () => this.getCurrentFileUrl(),
+			getConnectedFiles: () => this.wsServer?.getConnectedFiles() ?? [],
+			isRemoteMode: false,
+			ports: { exec: createNodeExecPort },
+		};
+		registerCodeConnectTools(server, ccDeps);
+		registerCodeConnectCliTools(server, ccDeps);
 
 		// Design-system adherence: resolve needs → components (gaps go to the
 		// person), and audit generated compositions for invented / hardcoded work.
@@ -4484,6 +4541,29 @@ If Design Systems Assistant MCP is not available, install it from: https://githu
 
 		// Signal any running MCP tasks to stop (their results can't outlive the process).
 		defaultTaskStore.abortAll();
+
+		// Close web-page captures: the headless Chrome each one launched (and its
+		// throwaway profile) and any attach-mode tab opened in the person's Chrome.
+		// Never throws; capped so it can't use up the shutdown backstop (the
+		// process "exit" hook still SIGKILLs a Chrome that is left).
+		try {
+			let capTimer: ReturnType<typeof setTimeout> | undefined;
+			await Promise.race([
+				closeAllLocalCaptures(),
+				new Promise<void>((resolve) => {
+					capTimer = setTimeout(resolve, 3000);
+					capTimer.unref?.();
+				}),
+			]);
+			if (capTimer) clearTimeout(capTimer);
+		} catch (error) {
+			logger.warn({ error }, "Closing web-page captures failed during shutdown");
+		}
+
+		// SIGKILL any Code Connect CLI still running (with its process group): a
+		// preview or publish started by a client that quit must not outlive the
+		// server while holding the Figma token. Safe when nothing runs; never throws.
+		killAllCliChildren();
 
 		try {
 			if (this.httpEndpoint) {

@@ -10,7 +10,7 @@
 
 > **Your design system as an API.** A design-system-focused Model Context Protocol server for Figma. It works in both directions (Figma ⇄ code), **writes to Figma**, and runs **deterministic checks** for design-code parity, accessibility, and design-system health. It hands the AI exact tokens, variants, bindings, and states as structured data rather than prescribing a framework or house style, so generated code follows your team's own stack and conventions.
 
-> **🆕 v2.1: extended collections end to end, honest write errors, library analytics you can act on (latest v2.1.2):** Write tools now say when Figma refuses a change, instead of reporting success. Extended collections work end to end: extensions of library collections are readable, you can extend the file's own collections, and `figma_reset_variable_override` puts an overridden value back to inherited. Library analytics lists unused components, styles and variables, and names variants by their component set. [See what's new →](CHANGELOG.md#212---2026-11-27)
+> **🆕 v2.3: FigJam diagrams, Code Connect and web page import (latest v2.3.1):** Draw flowchart, sequence, state, ER, gantt and architecture diagrams from Mermaid as native FigJam shapes, redraw them in place and read them back. Generate Code Connect from your repo's real component props, map instances to code and audit drift in CI. Import web pages and HTML as editable layers bound to your tokens. No plugin re-import. [See what's new →](CHANGELOG.md#231---2026-11-28)
 
 ## What is this?
 
@@ -24,12 +24,15 @@ Figma Console MCP connects AI assistants (like Claude) to Figma, enabling:
 - **🔁 Bidirectional token sync** - Export Figma variables to DTCG JSON (legacy or 2025.10 dialect) + 9 more formats; push code-side edits back to Figma with full apply — creates, renames, alias re-targeting, and replace-gated deletes. Replaces Style Dictionary and Tokens Studio's export pipeline.
 - **📸 Visual debugging** - Take screenshots for context
 - **✏️ Design creation** - Create UI components, frames, and layouts directly in Figma — including one-call component-set creation from a variant axes matrix
+- **🖼️ Icons, images and asset export** - Import SVG icons (one, a batch, or a whole folder) as editable vectors, icon components and variant sets built from file names, with color bound to a token; re-imports update icons in place. The AI can also write the SVG for a new icon or illustration. Place PNG, JPEG and GIF images, and export renders, code-ready icon SVGs and original images into your repo
+- **🌐 Web pages as editable layers** - Capture a live site, your localhost dev server or an HTML string as Figma frames at several viewport widths: auto layout only where it reproduces the page, real text, images and vectors, and colors, spacing and type bound to your file's tokens, with the values your system doesn't cover listed instead of invented
 - **🔧 Variable management** - Create, update, rename, and delete design tokens
 - **🕰 Version history & time-series awareness** - List versions, diff snapshots, generate markdown changelogs, trace property/variant introduction via binary-search blame, and fold per-component design + git history into generated component docs
 - **⚡ Real-time monitoring** - Watch console logs from the Desktop Bridge plugin
-- **📌 FigJam boards** - Create stickies, flowcharts, tables, and code blocks on collaborative boards
+- **📌 FigJam boards** - Create stickies, flowcharts, tables, and code blocks on collaborative boards, and draw whole diagrams from Mermaid or JSON (flowchart, state, sequence, ER, gantt, architecture) that redraw in place, keeping what the team added, and read back as Mermaid
 - **🎞️ Slides presentations** - Build and manage Figma Slides decks programmatically
 - **♿ Accessibility scanning** - 14 WCAG design checks with conformance level tagging, component scorecards, axe-core code scanning, design-to-code parity
+- **🔗 Code Connect** - Generate Code Connect files from your real code components (props, variants and value mapping, never an invented prop), map Figma instances to code snippets before writing code, audit coverage and drift as a CI gate, and preview and publish through your repo's own Code Connect CLI after a dry run
 - **🔍 Design-code parity & component docs** - Deterministic comparison of a Figma component with its code (visual, spacing, typography, tokens, component API, accessibility), and generated component documentation with per-variant tokens and an optional design + git changelog
 - **📋 Design-system health audits** - Lighthouse-style scored audit across naming, tokens, component metadata, accessibility, consistency, and coverage — available as a plain tool for any MCP client (with per-finding auto-fix guidance) and as a visual dashboard app
 - **🛡 Cross-MCP identity** - Every tool response carries `_mcp: "figma-console-mcp"` and errors are prefixed `[figma-console-mcp]` so attribution stays unambiguous in agents running multiple Figma MCPs
@@ -59,14 +62,15 @@ Figma Console MCP connects AI assistants (like Claude) to Figma, enabling:
 | **Create components & frames** | ✅ | ✅ | ❌ |
 | **Edit existing designs** | ✅ | ✅ | ❌ |
 | **Manage design tokens/variables** | ✅ | ✅ | ❌ |
-| **FigJam boards (stickies, flowcharts)** | ✅ | ✅ | ❌ |
+| **FigJam boards (stickies, flowcharts, Mermaid diagrams)** | ✅ | ✅ | ❌ |
 | Real-time monitoring (console, selection) | ✅ | ❌ | ❌ |
 | Codebase → design system extraction (`figma_ds_*`) | ✅ | ❌ | ❌ |
+| Code Connect: publish through your repo's CLI | ✅ | ❌ (generate, map and audit from files you pass) | ❌ |
 | Desktop Bridge plugin | ✅ | ✅ | ❌ |
 | Requires Node.js | Yes | **No** | No |
-| **Total tools available** | **145** | **114** after pairing | Read-only subset |
+| **Total tools available** | **158** | **124** after pairing | Read-only subset |
 
-> **Bottom line:** Remote SSE is **read-only** until you pair the plugin. **Cloud Mode** unlocks write access (114 tools) from web AI clients without Node.js. NPX/Local Git gives the full 145 tools with real-time monitoring.
+> **Bottom line:** Remote SSE is **read-only** until you pair the plugin. **Cloud Mode** unlocks write access (124 tools) from web AI clients without Node.js. NPX/Local Git gives the full 158 tools with real-time monitoring.
 
 ---
 
@@ -74,7 +78,7 @@ Figma Console MCP connects AI assistants (like Claude) to Figma, enabling:
 
 **Best for:** Designers who want full AI-assisted design capabilities.
 
-**What you get:** All 145 tools including design creation, variable management, and component instantiation.
+**What you get:** All 158 tools including design creation, variable management, and component instantiation.
 
 #### Prerequisites
 
@@ -189,7 +193,7 @@ Create a simple frame with a blue background
 
 **Best for:** Developers who want to modify source code or contribute to the project.
 
-**What you get:** Same 145 tools as NPX, plus full source code access.
+**What you get:** Same 158 tools as NPX, plus full source code access.
 
 #### Quick Setup
 
@@ -278,7 +282,7 @@ Ready for design creation? Follow the [NPX Setup](#-npx-setup-recommended) guide
 
 **Best for:** Using Claude.ai, v0, Replit, or Lovable to create and modify Figma designs — no Node.js required.
 
-**What you get:** 114 tools including full write access — design creation, variable management, component instantiation, and all REST API tools. Only real-time monitoring (console logs, selection tracking, document changes) requires Local Mode.
+**What you get:** 124 tools including full write access — design creation, variable management, component instantiation, and all REST API tools. Only real-time monitoring (console logs, selection tracking, document changes) requires Local Mode.
 
 #### Prerequisites
 
@@ -335,7 +339,7 @@ AI Client → Cloud MCP Server → Durable Object Relay → Desktop Bridge Plugi
 | Feature | NPX (Recommended) | Cloud Mode | Local Git | Remote SSE |
 |---------|-------------------|------------|-----------|------------|
 | **Setup time** | ~10 minutes | ~5 minutes | ~15 minutes | ~2 minutes |
-| **Total tools** | **145** | **114** after pairing | **145** (Local Git) | Read-only subset |
+| **Total tools** | **158** | **124** after pairing | **158** (Local Git) | Read-only subset |
 | **Design creation** | ✅ | ✅ | ✅ | ❌ |
 | **Variable management** | ✅ | ✅ | ✅ | ❌ |
 | **Component instantiation** | ✅ | ✅ | ✅ | ❌ |
@@ -350,7 +354,7 @@ AI Client → Cloud MCP Server → Durable Object Relay → Desktop Bridge Plugi
 | **Automatic updates** | ✅ (`@latest`) | ✅ | Manual (`git pull`) | ✅ |
 | **Source code access** | ❌ | ❌ | ✅ | ❌ |
 
-> **Key insight:** Remote SSE is read-only. Cloud Mode adds write access for web AI clients without Node.js. NPX/Local Git give the full 145 tools.
+> **Key insight:** Remote SSE is read-only. Cloud Mode adds write access for web AI clients without Node.js. NPX/Local Git give the full 158 tools.
 
 **📖 [Complete Feature Comparison](docs/mode-comparison.md)**
 
@@ -403,7 +407,7 @@ When you first use design system tools:
 
 ## 🛠️ Available Tools
 
-> **v2.0: tools load in toolsets (Local Mode).** A core set is always listed: status, navigation, component search and resolve, building, token binding, audit, lint, screenshots and `figma_execute`. Everything else below sits in a toolset that the AI switches on when a task needs it: `inspect`, `variables`, `components`, `parity`, `docs`, `debug`, `motion`, `figjam`, `slides` or `extraction`. This keeps every message ~50k tokens lighter. Set `FIGMA_TOOLSETS=all` to list every tool (the pre-2.0 behavior), or `FIGMA_TOOLSETS=variables,parity` to preload the ones you always use. Cloud Mode lists all its tools.
+> **v2.0: tools load in toolsets (Local Mode).** A core set is always listed: status, navigation, component search and resolve, building, token binding, audit, lint, screenshots and `figma_execute`. Everything else below sits in a toolset that the AI switches on when a task needs it: `inspect`, `variables`, `components`, `parity`, `codeconnect`, `docs`, `debug`, `motion`, `assets`, `figjam`, `slides` or `extraction`. This keeps every message ~50k tokens lighter. Set `FIGMA_TOOLSETS=all` to list every tool (the pre-2.0 behavior), or `FIGMA_TOOLSETS=variables,parity` to preload the ones you always use. Cloud Mode lists all its tools.
 
 ### 🧰 Toolsets
 - `figma_enable_toolsets` - Switch on a toolset (sends `tools/list_changed`, so the client refreshes its list)
@@ -508,9 +512,25 @@ Figma Motion (Plugin API beta). Animations play in Figma's preview and in video 
 ### 📐 Layout (Local Mode + Cloud Mode)
 - `figma_set_layout` - **Auto layout and grid layout in one call**: direction, gaps, padding, alignment including `SPACE_EVENLY`/`SPACE_AROUND`, wrap, sizing, and grid tracks written CSS-style (`'240px 1fr 1fr'`, `repeat(3, 1fr)`) with child placement and spans
 
+### 📥 Import & Export (Local Mode + Cloud Mode)
+- `figma_import_svg` - **SVG markup, files or a whole icon folder → editable vectors, icon components and variant sets** (from file names like `24/outline/arrow-left.svg`), color bound to a COLOR variable. Re-importing updates existing icons in place so instances follow, asking first when they have instances or are published. Also how the AI draws a new icon or illustration: it writes the SVG and imports it. SVGs are sanitized first. Cloud Mode: inline markup only. Call it by name (not through `figma_call`)
+- `figma_import_image` - PNG, JPEG or GIF → new image layers, or the fill of existing layers; `@2x` files placed at 1x; folders in Local Mode. Cloud Mode: base64 data only
+- `figma_import_html` - **A web page, localhost app or HTML string → editable frames**, one per viewport width (1–4), with auto layout checked against the rendered page, states reached through actions (hover, open menu, dark mode), and colors, spacing, radii, type and shadows bound to the file's variables and styles; unmatched values are reported. Local Mode uses your installed Chrome or Edge and also loads localhost, `file://` inside `FIGMA_HTML_IMPORT_FILE_ROOTS` and signed-in pages (attach mode); Cloud Mode loads public URLs only
+- `figma_export_assets` - **Export for code**: PNG/JPG/SVG/PDF renders of up to 50 nodes (honoring their Export panel settings), code-ready icon SVGs (`currentColor`, no fixed size), the icons inside a screen, and original image files. Local Mode writes files into a folder you name; Cloud Mode returns inline content or Figma-hosted links. Call it by name (not through `figma_call`)
+
 ### 🔍 Design-Code Parity (All Modes)
 - `figma_check_design_parity` - Compare Figma component specs against code implementation, producing a scored diff report with actionable fix items
 - `figma_generate_component_doc` - Generate platform-agnostic markdown documentation by merging Figma design data with code-side info; the optional `history` parameter adds a changelog from Figma version history and `git log`
+
+### 🔗 Code Connect (Local Mode + Cloud Mode unless noted)
+- `figma_generate_code_connect` - **Code Connect files from your real code components**: reads the Figma component's properties live (any plan, published or not) and your code component's props (TypeScript, `cva` variants and defaults, children, or a Web Components manifest), maps variants, booleans, text, instance swaps, slots and nested instances, and never invents a prop. Writes `.figma.ts` files only with `write: true`; Cloud Mode returns the content. Call it by name (not through `figma_call`)
+- `figma_get_code_connect_map` - The code component each instance in a frame maps to, with a snippet rendered from that instance's own values and its imports. Use it before writing code from a design
+- `figma_audit_code_connect` - Coverage per label and config, and drift (renamed properties, stale variant values, deleted nodes, files the CLI would refuse), with `status: pass|fail` for CI
+- `figma_preview_code_connect` - Figma-rendered snippets through your repo's Code Connect CLI (Local Mode only)
+- `figma_publish_code_connect` - Publish with your repo's own CLI: a dry run returns a `planId`, the real run publishes exactly that after you confirm (Local Mode only)
+- `figma_unpublish_code_connect` - Remove published Code Connect for your files or one component, with the same dry run and confirmation (Local Mode only)
+
+The CLI tools run code from your repo, so the first run asks you to trust that CLI; it runs isolated from the repo's `.env` and config, with the token only in confirmed runs. See the [Code Connect guide](https://docs.figma-console-mcp.southleft.com/code-connect).
 
 ### 🔗 Dev Resources, Usage & Library Analytics
 - `figma_manage_dev_resources` - List, add, edit or delete the code, Storybook and docs links on components (Dev Mode), in bulk
@@ -582,6 +602,9 @@ Turn a production codebase into a design system: analyze → extract tokens → 
 - `figjam_auto_arrange` - Arrange nodes in grid, horizontal, or vertical layouts
 - `figjam_get_board_contents` - Read all content from a FigJam board
 - `figjam_get_connections` - Read the connection graph (flowcharts, relationships)
+- `figjam_generate_diagram` - Draw a native diagram from Mermaid (flowchart, state, sequence, ER, gantt, architecture) or a JSON graph
+- `figjam_replace_diagram` - Redraw a generated diagram in place, keeping what people added (asks first if they edited it; call it by name, not through `figma_call`)
+- `figjam_read_diagram` - List generated diagrams, read one back as Mermaid, or turn a hand-drawn board into Mermaid
 
 ### 🎞️ Slides Presentation Tools (Local Mode + Cloud Mode)
 - `figma_list_slides` - List all slides with IDs, positions, and skip status
@@ -640,6 +663,30 @@ Arrange these button variants into a component set
 Organize my icon variants as a proper component set with the purple border
 ```
 
+### Icons, Images & Asset Export (Local Mode + Cloud Mode)
+```
+Import the icons in src/icons as components, one variant set per icon by size and style, bound to icon/default
+Our icons changed in code: re-import them and update the existing components
+Draw a rocket icon in our icon style and add it to the icon set
+Export the icon set as SVGs with currentColor into src/assets/icons
+Export the icons and photos used in this screen
+```
+
+### Web Pages into Figma (Local Mode + Cloud Mode)
+```
+Import http://localhost:3000/pricing into Figma at desktop and mobile widths, bound to our tokens
+Do a dry run on https://example.com first and show me which colors have no matching token
+Capture our app's settings page with the user menu open, in dark mode
+```
+
+### Code Connect
+```
+Connect our Button component set to src/components/Button.tsx with Code Connect
+Audit our Code Connect against the library and tell me what's unmapped or out of date
+Do a publish dry run for Code Connect, then publish it once I've reviewed it
+Implement this frame using the components Code Connect maps it to
+```
+
 ### Variable Management (Local Mode + Cloud Mode)
 ```
 Create a new color collection called "Brand Colors" with Light and Dark modes
@@ -659,6 +706,8 @@ Generate component documentation for the Dialog from our design system
 ```
 Create a retrospective board with "Went Well", "To Improve", and "Action Items" columns
 Build a user flow diagram for the checkout process with decision points
+Draw this Mermaid sequence diagram on the board, then update it when I add the refund step
+Turn the flow the team sketched in the "Onboarding" section into Mermaid for our docs
 Read this brainstorming board and summarize the key themes
 Generate an affinity map from these meeting notes
 Create a comparison table of our three platform options
@@ -793,7 +842,7 @@ The **Figma Desktop Bridge** plugin is the recommended way to connect Figma to t
 - The MCP server communicates via **WebSocket** through the Desktop Bridge plugin
 - The server tries port 9223 first, then automatically falls back through ports 9224–9232 if needed
 - The plugin scans all ports in the range and connects to every active server it finds
-- All 145 tools work through the WebSocket transport
+- All 158 tools work through the WebSocket transport
 
 **Multiple files:** The WebSocket server supports multiple simultaneous plugin connections — one per open Figma file. Each connection is tracked by file key with independent state (selection, document changes, console logs).
 
@@ -802,6 +851,13 @@ The **Figma Desktop Bridge** plugin is the recommended way to connect Figma to t
 - `FIGMA_WS_HOST` — Override the WebSocket server bind address (default: `localhost`). Set to `0.0.0.0` when running inside Docker so the host machine can reach the MCP server.
 - `FIGMA_MCP_HTTP_PORT` — Also serve MCP over Streamable HTTP at `http://127.0.0.1:<port>/mcp`, so other local clients can share this server's Figma connection. Off by default. See [Sharing one server over HTTP](#sharing-one-server-over-http-optional).
 - `FIGMA_MCP_HTTP_TOKEN` — With `FIGMA_MCP_HTTP_PORT`, require `Authorization: Bearer <token>` on every HTTP request.
+- `FIGMA_CONSOLE_ASSET_TIMEOUT_SCALE` — Multiply how long SVG/image import and asset export wait for Figma at each step (default 1, from 0.05 to 10). Raise it on a slow machine or for a very large file.
+- `FIGMA_CODE_CONNECT_ROOT` — The repository the Code Connect tools work in when a call doesn't pass `repoRoot` (an absolute path).
+- `FIGMA_HTML_IMPORT_BROWSER` — The Chrome, Chromium, Edge or Brave executable `figma_import_html` uses. Default: found in the usual install locations (`CHROME_PATH` and `PUPPETEER_EXECUTABLE_PATH` are read too).
+- `FIGMA_HTML_IMPORT_BROWSER_ARGS` — Extra switches for that browser, space-separated (for example `--lang=de-DE`). Switches that would change how the capture browser is controlled or isolated (debugging ports, profile, headless mode, certificate checks, sandbox, site isolation, web security, file access, extensions, host mapping) are ignored, with a warning.
+- `FIGMA_HTML_IMPORT_FILE_ROOTS` — Folders (absolute, separated by `:`, or `;` on Windows) whose files `figma_import_html` may load as `file://` URLs. Off by default.
+- `FIGMA_HTML_IMPORT_CDP_URL` — Attach mode: capture `url` imports in your own Chrome, started with `--remote-debugging-port=9222` on a separate profile (for example `http://127.0.0.1:9222`). Loopback addresses only; each capture asks first when your client can show the question, otherwise setting this variable is your opt-in.
+- `FIGMA_HTML_IMPORT_CDP_ALLOW_ACTIONS` — With attach mode, set to `1` to allow `click`, `type` and `press` actions in your signed-in session (off by default).
 
 **Cloud Mode:** The plugin also supports a **Cloud Mode** toggle for pairing with web AI clients (Claude.ai, v0, Replit, Lovable). Toggle "Cloud Mode" in the plugin UI, enter the 6-character pairing code from your AI assistant, and click Connect. See [Cloud Mode](#-cloud-mode-web-ai-clients) for details.
 
@@ -936,7 +992,7 @@ The architecture supports adding new apps with minimal boilerplate — each app 
 
 The two servers are complementary, and both can run in the same MCP client.
 
-**Figma's official MCP server** is hosted by Figma. It focuses on design-to-code context (`get_design_context`), Code Connect, library search, and creating content in Figma: it writes through `use_figma`, creates files, generates FigJam diagrams, generates code layers, and works with shaders.
+**Figma's official MCP server** is hosted by Figma. It focuses on design-to-code context (`get_design_context`), library search, and creating content in Figma: it writes through `use_figma`, creates files, generates FigJam diagrams, generates code layers, and works with shaders. It also reads and writes Code Connect mappings stored in Figma, and feeds published Code Connect into its design context.
 
 **Figma Console MCP** focuses on design-system operations:
 - Deterministic checks: design-code parity, accessibility (canvas and code), and design-system health
@@ -944,6 +1000,10 @@ The two servers are complementary, and both can run in the same MCP client.
 - Variable reads and writes on any Figma plan through the Desktop Bridge plugin
 - Component documentation with design and code history, and version-history diffs
 - Codebase → design system extraction
+- Code Connect files generated from your real components, a drift audit that can gate CI, and publishing through your repo's own CLI
+- Icon folders imported as token-bound components and variant sets (updated in place on re-import), and asset export into your repo
+- FigJam diagrams from Mermaid or JSON drawn on the open board, redrawn in place as the source changes (keeping what the team added), and read back as Mermaid
+- Web pages and HTML imported as editable frames at 1–4 viewport widths per call, with auto layout checked against the render, values bound to local variables, text styles and effect styles, and a report of unmatched values, from any MCP client or Cloud Mode (the official server's counterparts are `generate_figma_design` and `html_to_figma`)
 - Plugin console capture, selection tracking, and multi-file execution (Local Mode)
 
 **📖 [Full comparison](https://docs.figma-console-mcp.southleft.com/figma-mcp-vs-figma-console-mcp)**
@@ -952,9 +1012,12 @@ The two servers are complementary, and both can run in the same MCP client.
 
 ## 🛤️ Roadmap
 
-**Current Status:** v2.1.2 (Stable). v2.1 completes extended collections (create, read, reset overrides per mode), makes write tools report refusals as errors, and makes library analytics actionable (unused assets, variant names, clear empty and 404 results). v2.1.1 fixes five false-positive classes in the accessibility lint; v2.1.2 lands community fixes (color alpha, alias collisions, gradient export, selection on connect) and clears the dependency audit. Built on v2.0: MCP SDK v2 (protocol 2026-07-28) with Skills, Tasks and confirmation prompts; toolsets (~9k tokens of tool definitions per message instead of ~60k); design-system adherence tools. **145 tools** (Local) / **114 tools** (Cloud) / read-only subset (Remote). Earlier releases are listed below and in the [CHANGELOG](CHANGELOG.md).
+**Current Status:** v2.3.1 (Stable). v2.3.1 makes every Figma team-library call give up with a clear message instead of hanging. v2.3 adds FigJam diagrams from Mermaid or JSON (`figjam_generate_diagram`, `figjam_replace_diagram`, `figjam_read_diagram`), Code Connect from your repo's real components (generate, map, audit, and CLI preview/publish/unpublish), and web page and HTML import as token-bound layers (`figma_import_html`). v2.2 added icons, images and assets for design systems: `figma_import_svg` (icon components, variant sets from file names, token binding, updates in place that keep instance overrides), `figma_import_image`, and `figma_export_assets` (renders, code-ready icon SVGs, original images). v2.1 completed extended collections, made write tools report refusals as errors, and made library analytics actionable. Built on v2.0: MCP SDK v2 (protocol 2026-07-28) with Skills, Tasks and confirmation prompts; toolsets (~9k tokens of tool definitions per message instead of ~60k); design-system adherence tools. **158 tools** (Local) / **124 tools** (Cloud) / read-only subset (Remote). Earlier releases are listed below and in the [CHANGELOG](CHANGELOG.md).
 
 **Recent Releases:**
+- [x] **v2.3.1** - Team-library calls (`figma_get_library_variables`, `figma_import_library_variable`, `figma_import_svg` color variables, `figma_import_html` library tokens) time out with a clear message instead of hanging when Figma's library service stops answering. No plugin re-import.
+- [x] **v2.3.0** - FigJam diagrams from Mermaid/JSON (generate, replace in place, read back; labels sized from FigJam's measured text areas); Code Connect (`figma_generate_code_connect`, `figma_get_code_connect_map`, `figma_audit_code_connect`, CLI preview/publish/unpublish); `figma_import_html` (web pages and HTML as token-bound layers); asset scripts escape every `import` form. No plugin re-import.
+- [x] **v2.2.0** - Icons, images and assets: `figma_import_svg` (SVG icons as components and variant sets, token binding, in-place updates that keep overrides, sanitized input), `figma_import_image`, `figma_export_assets` (renders, icons inside screens, code-ready SVGs, original images; files, inline or links); new `assets` toolset. Server-only.
 - [x] **v2.1.2** - Community fixes: color alpha in visual specs, alias slug collisions, gradient tokens as CSS, selection made before connect, `set_layout` sizing and wrap, a clear "all ports taken" error; dependency audit clean. Plugin re-import.
 - [x] **v2.1.1** - Accessibility lint: focus rings on child layers, whole-word control names (a table isn't a tab), disabled states exempt from contrast, reading order ignores decoration, disabled-context is a best-practice hint. Plugin re-import.
 - [x] **v2.1.0** - Extended collections end to end (`figma_reset_variable_override`, extend local collections, read library-collection extensions); write tools report refused changes as errors; library analytics lists unused assets and explains empty/404 results. Server-only.

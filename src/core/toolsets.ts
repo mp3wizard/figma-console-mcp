@@ -130,6 +130,18 @@ export const TOOLSETS: Record<string, Toolset> = {
 			"figma_get_library_analytics",
 		],
 	},
+	codeconnect: {
+		description:
+			"Code Connect: generate mapping files from your real code components, map selected instances to code snippets, audit coverage and drift, preview and publish/unpublish with your repo's CLI",
+		tools: [
+			"figma_generate_code_connect",
+			"figma_get_code_connect_map",
+			"figma_audit_code_connect",
+			"figma_preview_code_connect",
+			"figma_publish_code_connect",
+			"figma_unpublish_code_connect",
+		],
+	},
 	docs: {
 		description: "component docs, version history, changelogs, comments, annotations",
 		tools: [
@@ -172,8 +184,13 @@ export const TOOLSETS: Record<string, Toolset> = {
 			"figma_get_code_layers",
 		],
 	},
+	assets: {
+		description:
+			"draw icons and illustrations as editable vectors (write SVG), import SVG icon sets as components and variant sets, import PNG/JPEG/GIF images as layers or fills, capture web pages, localhost apps or HTML as editable layers bound to your tokens, export PNG/JPG/SVG/PDF, icon SVGs and original images to files",
+		tools: ["figma_import_svg", "figma_import_image", "figma_import_html", "figma_export_assets"],
+	},
 	figjam: {
-		description: "FigJam boards",
+		description: "FigJam boards: stickies, shapes, connectors, tables, and diagrams from Mermaid or JSON (flowchart, sequence, state, ER, gantt, architecture)",
 		tools: [
 			"figjam_get_board_contents",
 			"figjam_get_connections",
@@ -185,6 +202,9 @@ export const TOOLSETS: Record<string, Toolset> = {
 			"figjam_create_table",
 			"figjam_create_code_block",
 			"figjam_auto_arrange",
+			"figjam_generate_diagram",
+			"figjam_replace_diagram",
+			"figjam_read_diagram",
 		],
 	},
 	slides: {
@@ -309,6 +329,16 @@ export function registerToolsetTools(server: ToolsetServer): void {
 			try {
 				await server.sendToolListChanged?.();
 			} catch {}
+			let note = "These tools are now listed. If your client doesn't show them yet, call them through figma_call({ tool, arguments }).";
+			// figma_call refuses destructive-hinted tools (below), so name the ones just enabled.
+			// Annotations are applied at startup, before any call can reach this handler.
+			const direct = now.filter((name) => (reg[name] as { annotations?: { destructiveHint?: boolean } } | undefined)?.annotations?.destructiveHint === true);
+			if (direct.length) {
+				const sets = toolsets.filter((set) => TOOLSETS[set]?.tools.some((t) => direct.includes(t)));
+				const list = direct.length === 1 ? direct[0] : `${direct.slice(0, -1).join(", ")} and ${direct[direct.length - 1]}`;
+				const one = direct.length === 1;
+				note += ` ${list} can delete or overwrite, so ${one ? "it can't" : "they can't"} run through figma_call. Call ${one ? "it" : "them"} by name; if your client doesn't list ${one ? "it" : "them"}, restart the client or include ${sets.join(",")} in FIGMA_TOOLSETS.`;
+			}
 			return {
 				content: [
 					{
@@ -317,7 +347,7 @@ export function registerToolsetTools(server: ToolsetServer): void {
 							success: true,
 							enabled: toolsets,
 							tools: now,
-							note: "These tools are now listed. If your client doesn't show them yet, call them through figma_call({ tool, arguments }).",
+							note,
 						}),
 					},
 				],

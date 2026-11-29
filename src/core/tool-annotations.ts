@@ -163,6 +163,14 @@ export const TOOL_KINDS: Record<string, ToolKind> = {
 	// Writes markdown to outputPath when given; otherwise returns it.
 	figma_generate_component_doc: "file",
 
+	// ── Code Connect ─────────────────────────────────────────────────────────
+	figma_generate_code_connect: "file", // writes .figma.ts files with write: true; otherwise returns them
+	figma_get_code_connect_map: "read",
+	figma_audit_code_connect: "read",
+	figma_preview_code_connect: "destructive", // runs the repo's Code Connect CLI (repo code) with the Figma token
+	figma_publish_code_connect: "destructive", // replaces published Dev Mode snippets
+	figma_unpublish_code_connect: "destructive",
+
 	// ── Nodes & layout ───────────────────────────────────────────────────────
 	figma_create_child: "create",
 	figma_clone_node: "create",
@@ -178,6 +186,17 @@ export const TOOL_KINDS: Record<string, ToolKind> = {
 	figma_set_annotations: "update",
 	figma_apply_shader: "update",
 	figma_delete_node: "destructive",
+
+	// ── Import & export ──────────────────────────────────────────────────────
+	// onExisting "update" replaces component artwork (asks first when instances exist or it is published).
+	figma_import_svg: "destructive",
+	// New layers by default, so a repeat adds a second copy: "create" keeps idempotentHint false, so
+	// hosts don't auto-retry it. Filling existing layers (nodeIds) replaces their fills the way
+	// figma_set_image_fill ("update") does; it never deletes a layer, so it isn't destructive.
+	figma_import_image: "create",
+	// Additive: each call adds a new import (not idempotent), never touches existing layers.
+	figma_import_html: "create",
+	figma_export_assets: "file", // writes files; output "urls" calls REST
 
 	// ── Slots ────────────────────────────────────────────────────────────────
 	figma_create_slot: "create",
@@ -203,6 +222,10 @@ export const TOOL_KINDS: Record<string, ToolKind> = {
 	figjam_create_table: "create",
 	figjam_create_code_block: "create",
 	figjam_auto_arrange: "update",
+	figjam_generate_diagram: "create",
+	// removes the previous diagram's tool-created nodes (asks first if people edited it)
+	figjam_replace_diagram: "destructive",
+	figjam_read_diagram: "read",
 
 	// ── Slides ───────────────────────────────────────────────────────────────
 	figma_list_slides: "read",
@@ -233,10 +256,11 @@ export const TOOL_KINDS: Record<string, ToolKind> = {
 };
 
 /**
- * Tools that only touch the local machine / the user's open Figma file.
- * Everything else reaches the Figma REST API (an external system).
+ * Open-world tools: each reaches an external system (the Figma REST API,
+ * Figma's servers through a CLI, or arbitrary web origins). Every other tool
+ * only touches the local machine and the user's open Figma file.
  */
-const REST_TOOLS = new Set<string>([
+const OPEN_WORLD_TOOLS = new Set<string>([
 	"figma_get_file_data",
 	"figma_get_component",
 	"figma_get_styles",
@@ -257,12 +281,22 @@ const REST_TOOLS = new Set<string>([
 	"figma_get_design_system_kit",
 	"figma_resolve_components",
 	"figma_get_library_analytics",
+	"figma_export_assets", // output "urls" renders through REST
+	// Code Connect: generate, map and audit read Figma over REST when the file isn't open in the
+	// bridge; preview, publish and unpublish reach Figma's servers through the repo's CLI.
+	"figma_generate_code_connect",
+	"figma_get_code_connect_map",
+	"figma_audit_code_connect",
+	"figma_preview_code_connect",
+	"figma_publish_code_connect",
+	"figma_unpublish_code_connect",
+	"figma_import_html", // loads arbitrary web origins in a browser
 ]);
 
 export function hintsFor(name: string): ToolHints | undefined {
 	const kind = TOOL_KINDS[name];
 	if (!kind) return undefined;
-	return { ...KIND_HINTS[kind], openWorldHint: REST_TOOLS.has(name) };
+	return { ...KIND_HINTS[kind], openWorldHint: OPEN_WORLD_TOOLS.has(name) };
 }
 
 /**

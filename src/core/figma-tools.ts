@@ -3397,7 +3397,7 @@ export function registerFigmaAPITools(
 		"figma_get_component_image",
 		{
 			description:
-				"Render a specific component or node as an image (PNG, JPG, SVG, PDF). Returns image URL valid for 30 days. Use when user asks for: component screenshot, visual preview, rendered output, or 'show me'. NOT for component metadata/properties (use figma_get_component). NOT for getting code/layout data (use figma_get_component_for_development). Best for: visual references, design review, documentation.",
+				"Render a specific component or node as an image (PNG, JPG, SVG, PDF). Returns image URL valid for 30 days. Use when user asks for: component screenshot, visual preview, rendered output, or 'show me'. NOT for component metadata/properties (use figma_get_component). NOT for getting code/layout data (use figma_get_component_for_development). Best for: visual references, design review, documentation. For files to use in code, use figma_export_assets.",
 			inputSchema: z.object({
 				fileUrl: z
 					.string()
@@ -3552,7 +3552,7 @@ export function registerFigmaAPITools(
 		"figma_get_component_for_development",
 		{
 			description:
-				"Get component data optimized for high-fidelity UI implementation. Returns a deep component tree (depth 4) with design tokens (boundVariables), interaction states (reactions), sizing constraints (min/max/layoutSizing), text behavior (autoResize, truncation), Figma slots (named freeform-content regions on a component, with the components each accepts and any min/max limit violations), and design annotations. Automatically includes 2x rendered image. Use when user asks to: 'build this component', 'implement this in React/Vue', 'generate code for', or needs both visual reference and technical specs for production-quality, accessible, token-aware code. For just metadata/descriptions, use figma_get_component. For just image, use figma_get_component_image. For full annotation details, use figma_get_annotations. To resolve variable IDs to names/values, use figma_get_variables.",
+				"Get component data optimized for high-fidelity UI implementation. Returns a deep component tree (depth 4) with design tokens (boundVariables), interaction states (reactions), sizing constraints (min/max/layoutSizing), text behavior (autoResize, truncation), Figma slots (named freeform-content regions on a component, with the components each accepts and any min/max limit violations), and design annotations. Automatically includes 2x rendered image. Use when user asks to: 'build this component', 'implement this in React/Vue', 'generate code for', or needs both visual reference and technical specs for production-quality, accessible, token-aware code. For just metadata/descriptions, use figma_get_component. For just image, use figma_get_component_image. For full annotation details, use figma_get_annotations. To resolve variable IDs to names/values, use figma_get_variables. If the repo uses Code Connect, call figma_get_code_connect_map first to get your real components and snippets.",
 			inputSchema: z.object({
 				fileUrl: z
 					.string()
@@ -4331,7 +4331,7 @@ export function registerFigmaAPITools(
 	server.registerTool(
 		"figma_capture_screenshot",
 		{
-			description: "Screenshot a node (or the current page) from the live plugin state, so it reflects changes made a moment ago. PNG at 1x by default, capped at 1568px on the longest side.",
+			description: "Screenshot a node (or the current page) from the live plugin state, so it reflects changes made a moment ago. PNG at 1x by default, capped at 1568px on the longest side. For files to use in code, use figma_export_assets.",
 			inputSchema: z.object({
 				nodeId: z
 					.string()

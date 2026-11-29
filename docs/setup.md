@@ -37,9 +37,9 @@ Complete setup instructions for connecting Figma Console MCP to various AI clien
 | Console log streaming | ✅ | ❌ | ❌ |
 | Codebase → design system extraction (`figma_ds_*`) | ✅ | ❌ | ❌ |
 | Requires Node.js | Yes | No | No |
-| **Total tools available** | **145** | **114** after pairing | Read-only subset |
+| **Total tools available** | **158** | **124** after pairing | Read-only subset |
 
-> **Bottom line:** Remote mode is **read-only** until you pair the plugin. Cloud Mode adds **write access** (114 tools) without Node.js. Local (NPX/Git) has **everything** (145 tools) including real-time monitoring.
+> **Bottom line:** Remote mode is **read-only** until you pair the plugin. Cloud Mode adds **write access** (124 tools) without Node.js. Local (NPX/Git) has **everything** (158 tools) including real-time monitoring.
 
 ---
 
@@ -93,7 +93,7 @@ New to MCP servers, JSON configs, and terminal commands? These designer-friendly
 
 **Best for:** Anyone who wants full AI-assisted design and development capabilities with automatic updates.
 
-**What you get:** All 145 tools including design creation, variable management, component instantiation, design-to-code workflows, and Desktop Bridge plugin support.
+**What you get:** All 158 tools including design creation, variable management, component instantiation, design-to-code workflows, and Desktop Bridge plugin support.
 
 ### Prerequisites Checklist
 
@@ -118,8 +118,9 @@ Before starting, verify you have:
 | **Comments** (`file_comments:read`, `file_comments:write`) | ✅ Read and write | Reading, posting, and deleting comments |
 | **Current user** (`current_user:read`) | ✅ Read | Lets Cloud Mode confirm your token. Optional for Local Mode |
 | **Variables** (`file_variables:read`) | ✅ Read | Variables over the REST API. **Enterprise plans only**, and optional: every plan reads variables through the Desktop Bridge plugin |
+| **Code Connect** (`code_connect:write`) | ✅ Write | Publish, preview and unpublish Code Connect from your repo (Local Mode; optional). See [Code Connect](/code-connect) |
 
-> 💡 **No other scopes are needed.** Leave Webhooks, Dev resources, Library analytics, and the rest as "No access". A tool that needs a scope you didn't grant fails with a **403** naming the request; see [Troubleshooting](/troubleshooting#403-forbidden-from-the-figma-api). Scope reference: [Figma REST API scopes](https://developers.figma.com/docs/rest-api/scopes/).
+> 💡 **No other scopes are needed**, and Code Connect: Write only if you publish Code Connect. Leave Webhooks, Dev resources, Library analytics, and the rest as "No access". A tool that needs a scope you didn't grant fails with a **403** naming the request; see [Troubleshooting](/troubleshooting#403-forbidden-from-the-figma-api). Scope reference: [Figma REST API scopes](https://developers.figma.com/docs/rest-api/scopes/).
 
 4. Click **"Generate token"**
 5. **Copy the token immediately** — you won't see it again!
@@ -196,6 +197,8 @@ Find your client's MCP config file and add:
 
 <Tip>
 **Optional: `FIGMA_TOOLSETS`.** Since v2.0 the server lists a core set of tools and the AI switches on more (variables, parity, docs…) when a task needs them, which keeps every message far lighter. Add `"FIGMA_TOOLSETS": "variables,parity"` to `env` to preload the toolsets you always use, or `"all"` to list every tool as in 1.x. Scripts that call tools by name need `all` or the matching toolset.
+
+**Optional: `FIGMA_CODE_CONNECT_ROOT`.** The absolute path of the repository the [Code Connect](/code-connect) tools work in when a call doesn't pass `repoRoot`.
 </Tip>
 
 ### Step 3: Connect to Figma Desktop (~2 min)
@@ -264,7 +267,7 @@ Create a simple frame with a blue background
 
 **Best for:** Users who want more control over when updates happen, or developers who want to contribute to the project.
 
-**What you get:** Same 145 tools as NPX. Updates are manual — you pull and rebuild when you're ready.
+**What you get:** Same 158 tools as NPX. Updates are manual — you pull and rebuild when you're ready.
 
 ### Prerequisites
 
@@ -371,7 +374,7 @@ Then restart Claude Desktop.
 
 **Best for:** Claude.ai, v0, Replit, Lovable, and any MCP-capable web platform that needs to create and modify Figma designs.
 
-**What you get:** 114 tools — full write access (create frames, components, variables, edit designs) plus REST API reads, design system extraction, comments, version history, slides, FigJam, and annotations. This is Remote Mode upgraded with the Cloud Write Relay.
+**What you get:** 124 tools — full write access (create frames, components, variables, edit designs) plus REST API reads, design system extraction, comments, version history, slides, FigJam, and annotations. This is Remote Mode upgraded with the Cloud Write Relay.
 
 **What you don't get vs Local:** Real-time selection tracking, document change monitoring, and console log streaming (these require a local WebSocket connection).
 
@@ -434,6 +437,9 @@ How to add this depends on your platform:
 - ✅ Clone, delete, and rename nodes
 - ✅ Set fills, strokes, and text content
 - ✅ Set image fills on nodes
+- ✅ Import SVG icons and images from inline data (SVG markup, base64 images), and export assets inline or as Figma-hosted links
+- ✅ Generate Code Connect files, map instances to code snippets and audit Code Connect, from file contents you pass (nothing is written)
+- ✅ Import public web pages and HTML strings as editable frames bound to your tokens (`figma_import_html`, with a daily per-user limit)
 - ✅ Read design data, take screenshots, extract design systems
 
 ### What's Local-Only (Not Available in Cloud Mode)
@@ -441,6 +447,9 @@ How to add this depends on your platform:
 - ❌ Real-time selection tracking
 - ❌ Document change monitoring
 - ❌ Console log streaming
+- ❌ Importing SVG and image files and folders from disk, and writing export files ([Import & Export](/import-export))
+- ❌ Reading and writing Code Connect files in your repo, and running your repo's Code Connect CLI to preview, publish or unpublish ([Code Connect](/code-connect))
+- ❌ Importing localhost, LAN and other private-address pages, `file://` pages, and signed-in pages through your own Chrome ([Web pages and HTML](/import-export#web-pages-and-html))
 - ❌ MCP Apps (Token Browser, Design System Dashboard)
 
 ### Tips
@@ -860,6 +869,22 @@ MCP Apps provide interactive UI experiences like the Token Browser and Design Sy
 If you set up before v1.10.0, add `"ENABLE_MCP_APPS": "true"` to the `env` section of your MCP config.
 
 > **Note:** MCP Apps require a client with [ext-apps protocol](https://github.com/anthropics/anthropic-cookbook/tree/main/misc/model_context_protocol/ext-apps) support.
+
+---
+
+## Optional: Web Page Import Settings
+
+`figma_import_html` works in Local Mode with no settings: it uses the Chrome, Chromium, Edge or Brave already on your computer. These optional variables go in the same `env` section of your MCP config:
+
+| Variable | What it does |
+|---|---|
+| `FIGMA_HTML_IMPORT_BROWSER` | The browser executable to use, when the one found automatically isn't the one you want (`CHROME_PATH` and `PUPPETEER_EXECUTABLE_PATH` are read too) |
+| `FIGMA_HTML_IMPORT_BROWSER_ARGS` | Extra Chrome switches, space-separated (for example `--lang=de-DE`). Switches that would change how the capture browser is controlled or isolated are ignored, with a warning |
+| `FIGMA_HTML_IMPORT_FILE_ROOTS` | Absolute folders (separated by `:`, or `;` on Windows) whose files may be imported as `file://` URLs. Off when unset |
+| `FIGMA_HTML_IMPORT_CDP_URL` | Attach mode: capture signed-in pages in your own Chrome, started with `--remote-debugging-port=9222` and a separate profile (for example `http://127.0.0.1:9222`). Loopback addresses only |
+| `FIGMA_HTML_IMPORT_CDP_ALLOW_ACTIONS` | With attach mode, `1` allows `click`, `type` and `press` actions in that signed-in session (off by default) |
+
+Restart the MCP server after changing them. Cloud Mode needs none of these; a self-hosted Worker has its own two settings (`HTML_IMPORT_CLOUD`, `HTML_IMPORT_DAILY_LIMIT`), described in [Self-Hosting](/self-hosting). See [Web pages and HTML](/import-export#web-pages-and-html) for the full guide.
 
 ---
 

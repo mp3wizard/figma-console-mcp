@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { containsAnyTypeSchema } from "./helpers/schema";
 // Same conversion the MCP SDK applies to tool schemas (server/zod-json-schema-compat).
 const zodToJsonSchema = (schema: z.ZodType) =>
 	z.toJSONSchema(schema, { target: "draft-7", io: "input" });
@@ -50,67 +51,6 @@ const schemas = {
 		})).optional().describe("Preferred values (INSTANCE_SWAP only)"),
 	}).describe("Object with the values to update"),
 };
-
-/**
- * Check if a JSON Schema represents z.any() - which produces an empty schema
- * z.any() converts to: { "$schema": "..." } with no type or structural properties
- *
- * Valid JSON Schema patterns that look empty but are NOT z.any():
- * - "not": {} - valid negation pattern for optional handling
- * - Schemas with $schema, type, anyOf, oneOf, allOf, properties, etc.
- */
-function isEmptyAnySchema(schema: unknown): boolean {
-	if (typeof schema !== "object" || schema === null) {
-		return false;
-	}
-
-	const obj = schema as Record<string, unknown>;
-	const keys = Object.keys(obj);
-
-	// A schema is "empty" (z.any()) if it only has $schema or nothing at all
-	// and lacks type, anyOf, oneOf, allOf, properties, items, additionalProperties, etc.
-	const structuralKeys = ["type", "anyOf", "oneOf", "allOf", "properties", "items",
-		"additionalProperties", "enum", "const", "pattern", "minimum", "maximum"];
-
-	const hasStructure = structuralKeys.some(key => keys.includes(key));
-	return !hasStructure && keys.every(k => k === "$schema" || k === "description");
-}
-
-/**
- * Recursively check if a JSON Schema contains problematic z.any() patterns
- * Ignores valid JSON Schema constructs like "not": {}
- */
-function containsAnyTypeSchema(schema: unknown, path = ""): string[] {
-	const issues: string[] = [];
-
-	if (typeof schema !== "object" || schema === null) {
-		return issues;
-	}
-
-	const obj = schema as Record<string, unknown>;
-
-	// Skip known valid empty patterns
-	if (path.endsWith(".not")) {
-		// "not": {} is a valid JSON Schema pattern
-		return issues;
-	}
-
-	// Check if this looks like z.any() output (empty schema)
-	if (isEmptyAnySchema(obj)) {
-		issues.push(`Potential z.any() schema found at path: ${path || "root"} - has no type definition`);
-		return issues;
-	}
-
-	// Recursively check nested schemas
-	for (const [key, value] of Object.entries(obj)) {
-		if (typeof value === "object" && value !== null) {
-			const nestedPath = path ? `${path}.${key}` : key;
-			issues.push(...containsAnyTypeSchema(value, nestedPath));
-		}
-	}
-
-	return issues;
-}
 
 describe("Schema Compatibility Tests", () => {
 	describe("JSON Schema Strict Typing", () => {
@@ -534,4 +474,167 @@ describe("Schema Compatibility Tests", () => {
 			}
 		});
 	});
+});
+
+// ============================================================================
+// Asset import/export tools (figma_import_svg, figma_import_image,
+// figma_export_assets): their real registered schemas, not hand copies.
+// ============================================================================
+import { IMPORT_SVG_SCHEMA } from "../src/core/asset-tools";
+import { IMPORT_IMAGE_SCHEMA } from "../src/core/image-import-tools";
+import { EXPORT_ASSETS_SCHEMA } from "../src/core/asset-export-tools";
+
+describe("asset tool schemas are Gemini-safe", () => {
+	const assetSchemas: Record<string, z.ZodType> = {
+		figma_import_svg: IMPORT_SVG_SCHEMA,
+		figma_import_image: IMPORT_IMAGE_SCHEMA,
+		figma_export_assets: EXPORT_ASSETS_SCHEMA,
+	};
+	const walk = (schema: unknown, visit: (node: Record<string, unknown>, path: string) => void, path = "root"): void => {
+		if (!schema || typeof schema !== "object") return;
+		if (!Array.isArray(schema)) visit(schema as Record<string, unknown>, path);
+		for (const [k, v] of Object.entries(schema as Record<string, unknown>)) walk(v, visit, `${path}.${k}`);
+	};
+
+	for (const [name, schema] of Object.entries(assetSchemas)) {
+		it(`${name}: no z.any()-shaped nodes, tuples, unions, records or propertyNames`, () => {
+			const json = zodToJsonSchema(schema);
+			expect(containsAnyTypeSchema(json)).toEqual([]);
+			const issues: string[] = [];
+			walk(json, (node, path) => {
+				if (Array.isArray(node.items)) issues.push(`${path}: tuple items`);
+				for (const k of ["anyOf", "oneOf", "allOf", "propertyNames", "patternProperties"]) if (k in node) issues.push(`${path}: ${k}`);
+				if (node.type === "object" && node.additionalProperties && typeof node.additionalProperties === "object") issues.push(`${path}: record`);
+			});
+			expect(issues).toEqual([]);
+		});
+	}
+});
+
+// ============================================================================
+// FigJam diagram tools (figjam_generate_diagram, figjam_replace_diagram,
+// figjam_read_diagram): their real registered schemas in both modes, plus the
+// JSON graph schema read returns and generate accepts.
+// ============================================================================
+import { buildGenerateInputSchema, buildReadInputSchema, buildReplaceInputSchema } from "../src/core/diagram-tools";
+import { graphSchema } from "../src/core/diagrams/schemas";
+
+describe("diagram tool schemas are Gemini-safe", () => {
+	const walk = (schema: unknown, visit: (node: Record<string, unknown>, path: string) => void, path = "root"): void => {
+		if (!schema || typeof schema !== "object") return;
+		if (!Array.isArray(schema)) visit(schema as Record<string, unknown>, path);
+		for (const [k, v] of Object.entries(schema as Record<string, unknown>)) walk(v, visit, `${path}.${k}`);
+	};
+	const diagramSchemas: Record<string, z.ZodType> = {};
+	for (const isRemoteMode of [false, true]) {
+		const mode = isRemoteMode ? "cloud" : "local";
+		diagramSchemas[`figjam_generate_diagram (${mode})`] = buildGenerateInputSchema({ isRemoteMode });
+		diagramSchemas[`figjam_replace_diagram (${mode})`] = buildReplaceInputSchema({ isRemoteMode });
+		diagramSchemas[`figjam_read_diagram (${mode})`] = buildReadInputSchema({ isRemoteMode });
+	}
+	diagramSchemas.graph = graphSchema;
+
+	for (const [name, schema] of Object.entries(diagramSchemas)) {
+		it(`${name}: no z.any()-shaped nodes, $ref, tuples, unions, records or propertyNames`, () => {
+			const json = zodToJsonSchema(schema);
+			expect(containsAnyTypeSchema(json)).toEqual([]);
+			const issues: string[] = [];
+			walk(json, (node, path) => {
+				if (Array.isArray(node.items)) issues.push(`${path}: tuple items`);
+				for (const k of ["$ref", "$defs", "definitions", "anyOf", "oneOf", "allOf", "propertyNames", "patternProperties"]) if (k in node) issues.push(`${path}: ${k}`);
+				if (node.type === "object" && node.additionalProperties && typeof node.additionalProperties === "object") issues.push(`${path}: record`);
+			});
+			expect(issues).toEqual([]);
+		});
+	}
+
+	it("Cloud schemas have no fileKey (the relay can't target another board)", () => {
+		for (const build of [buildGenerateInputSchema, buildReplaceInputSchema, buildReadInputSchema]) {
+			const cloud = zodToJsonSchema(build({ isRemoteMode: true })) as { properties: Record<string, unknown> };
+			const local = zodToJsonSchema(build({ isRemoteMode: false })) as { properties: Record<string, unknown> };
+			expect(Object.keys(cloud.properties)).not.toContain("fileKey");
+			expect(Object.keys(local.properties)).toContain("fileKey");
+		}
+	});
+});
+
+// ============================================================================
+// Code Connect tools: their real registered schemas (both modes for generate,
+// map and audit; the CLI tools are Local Mode only), not hand copies.
+// ============================================================================
+import {
+	AUDIT_SCHEMA,
+	AUDIT_SCHEMA_CLOUD,
+	GENERATE_SCHEMA,
+	GENERATE_SCHEMA_CLOUD,
+	MAP_SCHEMA,
+	MAP_SCHEMA_CLOUD,
+} from "../src/core/codeconnect-tools";
+import { PREVIEW_SCHEMA, PUBLISH_SCHEMA, UNPUBLISH_SCHEMA } from "../src/core/codeconnect-cli-tools";
+
+describe("Code Connect tool schemas are Gemini-safe", () => {
+	const ccSchemas: Record<string, z.ZodType> = {
+		"figma_generate_code_connect (Local)": GENERATE_SCHEMA,
+		"figma_generate_code_connect (Cloud)": GENERATE_SCHEMA_CLOUD,
+		"figma_get_code_connect_map (Local)": MAP_SCHEMA,
+		"figma_get_code_connect_map (Cloud)": MAP_SCHEMA_CLOUD,
+		"figma_audit_code_connect (Local)": AUDIT_SCHEMA,
+		"figma_audit_code_connect (Cloud)": AUDIT_SCHEMA_CLOUD,
+		figma_preview_code_connect: PREVIEW_SCHEMA,
+		figma_publish_code_connect: PUBLISH_SCHEMA,
+		figma_unpublish_code_connect: UNPUBLISH_SCHEMA,
+	};
+	const walk = (schema: unknown, visit: (node: Record<string, unknown>, path: string) => void, path = "root"): void => {
+		if (!schema || typeof schema !== "object") return;
+		if (!Array.isArray(schema)) visit(schema as Record<string, unknown>, path);
+		for (const [k, v] of Object.entries(schema as Record<string, unknown>)) walk(v, visit, `${path}.${k}`);
+	};
+
+	for (const [name, schema] of Object.entries(ccSchemas)) {
+		it(`${name}: no z.any()-shaped nodes, tuples, null types, records or propertyNames`, () => {
+			const json = zodToJsonSchema(schema);
+			expect(containsAnyTypeSchema(json)).toEqual([]);
+			const issues: string[] = [];
+			walk(json, (node, path) => {
+				if (Array.isArray(node.items)) issues.push(`${path}: tuple items`);
+				if (node.type === "null" || (Array.isArray(node.type) && node.type.includes("null"))) issues.push(`${path}: null type`);
+				for (const k of ["propertyNames", "patternProperties"]) if (k in node) issues.push(`${path}: ${k}`);
+				if (node.type === "object" && node.additionalProperties && typeof node.additionalProperties === "object") issues.push(`${path}: record`);
+				// Unions are allowed (configs: "auto" or a list; propMap values), but every branch is typed.
+				for (const k of ["anyOf", "oneOf"]) {
+					for (const branch of (node[k] as Array<Record<string, unknown>> | undefined) ?? []) {
+						if (!("type" in branch) && !("const" in branch) && !("enum" in branch)) issues.push(`${path}.${k}: untyped branch`);
+					}
+				}
+			});
+			expect(issues).toEqual([]);
+		});
+	}
+});
+
+// ============================================================================
+// figma_import_html: its real schema, built per mode (Local and Cloud).
+// ============================================================================
+import { buildImportHtmlInput } from "../src/core/html-import/schema";
+
+describe("figma_import_html schema is Gemini-safe", () => {
+	for (const isRemoteMode of [false, true]) {
+		it(`${isRemoteMode ? "Cloud" : "Local"}: no z.any()-shaped nodes, tuples, unions, records or propertyNames`, () => {
+			const json = zodToJsonSchema(buildImportHtmlInput({ isRemoteMode }));
+			expect(containsAnyTypeSchema(json)).toEqual([]);
+			const issues: string[] = [];
+			const walk = (node: unknown, path: string): void => {
+				if (!node || typeof node !== "object") return;
+				if (!Array.isArray(node)) {
+					const n = node as Record<string, unknown>;
+					if (Array.isArray(n.items)) issues.push(`${path}: tuple items`);
+					for (const k of ["anyOf", "oneOf", "allOf", "propertyNames", "patternProperties"]) if (k in n) issues.push(`${path}: ${k}`);
+					if (n.type === "object" && n.additionalProperties && typeof n.additionalProperties === "object") issues.push(`${path}: record`);
+				}
+				for (const [k, v] of Object.entries(node as Record<string, unknown>)) walk(v, `${path}.${k}`);
+			};
+			walk(json, "root");
+			expect(issues).toEqual([]);
+		});
+	}
 });

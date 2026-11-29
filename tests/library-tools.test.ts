@@ -8,9 +8,23 @@
  */
 
 import {
+	buildImportLibraryVariableScript,
+	buildLibraryVariablesScript,
+	LIBRARY_LOOKUP_LIMITS,
 	registerLibraryTools,
 	registerLibraryVariableTools,
 } from "../src/core/library-tools";
+
+const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+/** Figma's Design-file sandbox refuses any script whose text matches this. */
+const SANDBOX_IMPORT = /\bimport\s*(?:\(|\/[/*])/i;
+/** Run a plugin script the way the Desktop Bridge does (top-level await/return). */
+function runPluginScript(script: string, figma: unknown): Promise<any> {
+	if (SANDBOX_IMPORT.test(script)) return Promise.reject(new Error("Syntax error: possible import expression rejected"));
+	return new AsyncFunction("figma", script)(figma);
+}
+/** A promise that never settles, like Figma's team library when it stalls. */
+const never = () => new Promise<never>(() => {});
 
 // ============================================================================
 // Mock infrastructure
@@ -745,9 +759,17 @@ describe("Library Variable Tools (Plugin API)", () => {
 			await tool.handler({ variableKey: evilKey });
 
 			const [script] = mockConnector.executeCodeViaUI.mock.calls[0];
-			// JSON.stringify escapes the double quote, so the injection becomes inert
-			expect(script).toContain(JSON.stringify(evilKey));
+			// The key is a JSON string literal, so the injection is inert: running
+			// the script passes the exact key through and touches nothing else.
 			expect(script).not.toContain(`"${evilKey}"`);
+			const importVariableByKeyAsync = jest.fn(async () => ({ id: "VariableID:1:1", key: "k" }));
+			const remove = jest.fn();
+			await runPluginScript(script, {
+				variables: { importVariableByKeyAsync },
+				root: { children: [{ remove }] },
+			});
+			expect(importVariableByKeyAsync).toHaveBeenCalledWith(evilKey);
+			expect(remove).not.toHaveBeenCalled();
 		});
 
 		it("returns a specific hint when library is not subscribed", async () => {
@@ -912,5 +934,235 @@ describe("Library Variable Tools (Plugin API)", () => {
 			expect(result.isError).toBe(true);
 			expect(parseResult(result).error).toContain("no variable id");
 		});
+	});
+});
+
+// ============================================================================
+// Team-library deadlines: Figma's library calls can stay pending forever
+// (seen live 2026-11-28); every call must give up with a clear message.
+// ============================================================================
+
+describe("Library Variable Tools — team library that never answers", () => {
+	const FAST = { listMs: 40, collectionMs: 40, budgetMs: 400, concurrency: 4, importMs: 40 };
+	const colls = [
+		{ key: "C1", name: "Colors", libraryName: "Altitude" },
+		{ key: "C2", name: "Spacing", libraryName: "Altitude" },
+		{ key: "C3", name: "Colors", libraryName: "Northright" },
+	];
+	const vars: Record<string, any[]> = {
+		C1: [{ key: "k-bg", name: "bg", resolvedType: "COLOR" }],
+		C3: [{ key: "k-fg", name: "fg", resolvedType: "COLOR" }],
+	};
+	/** C2 never answers; the others do. */
+	const stalling = () => ({
+		teamLibrary: {
+			getAvailableLibraryVariableCollectionsAsync: jest.fn(async () => colls),
+			getVariablesInLibraryCollectionAsync: jest.fn((key: string) => (key === "C2" ? never() : Promise.resolve(vars[key] ?? []))),
+		},
+	});
+
+	describe("the plugin script", () => {
+		it("gives up on a listing that never answers", async () => {
+			const t0 = Date.now();
+			const r = await runPluginScript(buildLibraryVariablesScript({}, FAST), {
+				teamLibrary: { getAvailableLibraryVariableCollectionsAsync: never, getVariablesInLibraryCollectionAsync: jest.fn() },
+			});
+			expect(r).toEqual({ __timeout: "list", ms: 40 });
+			expect(Date.now() - t0).toBeLessThan(1000);
+		});
+
+		it("still lists the collections that answer when one never does", async () => {
+			const r = await runPluginScript(buildLibraryVariablesScript({}, FAST), stalling());
+			expect(r.map((c: any) => c.collectionKey)).toEqual(["C1", "C2", "C3"]);
+			expect(r[0]).toMatchObject({ collectionName: "Colors", variableCount: 1, variables: [{ key: "k-bg" }] });
+			expect(r[2]).toMatchObject({ libraryName: "Northright", variableCount: 1 });
+			expect(r[1]).toMatchObject({ timedOut: true, variableCount: 0, variables: [] });
+			// Never "within 0 s", however little budget the read had left.
+			expect(r[1].error).toMatch(/didn't answer within 1 s/);
+			expect(r[0].timedOut).toBeUndefined();
+		});
+
+		it("stops inside its time budget when every collection stalls", async () => {
+			const many = Array.from({ length: 30 }, (_, i) => ({ key: `K${i}`, name: `C${i}`, libraryName: "Big" }));
+			const t0 = Date.now();
+			const r = await runPluginScript(buildLibraryVariablesScript({}, { ...FAST, collectionMs: 60, budgetMs: 150, concurrency: 2 }), {
+				teamLibrary: { getAvailableLibraryVariableCollectionsAsync: async () => many, getVariablesInLibraryCollectionAsync: never },
+			});
+			expect(Date.now() - t0).toBeLessThan(1000);
+			expect(r).toHaveLength(30);
+			expect(r.every((c: any) => c.timedOut === true)).toBe(true);
+			// The ones past the budget are never sent to Figma.
+			expect(r[29].error).toMatch(/^Not read/);
+		});
+
+		it("applies the name filters before reading, so a filtered call reads less", async () => {
+			const fake = stalling();
+			const r = await runPluginScript(buildLibraryVariablesScript({ libraryName: "north" }, FAST), fake);
+			expect(r.map((c: any) => c.collectionKey)).toEqual(["C3"]);
+			expect(fake.teamLibrary.getVariablesInLibraryCollectionAsync).toHaveBeenCalledTimes(1);
+			expect(fake.teamLibrary.getVariablesInLibraryCollectionAsync).toHaveBeenCalledWith("C3");
+		});
+
+		it("survives the sandbox's import check with a hostile filter", async () => {
+			const script = buildLibraryVariablesScript({ libraryName: "import (x)", collectionName: "import//y" }, FAST);
+			expect(SANDBOX_IMPORT.test(script)).toBe(false);
+			const r = await runPluginScript(script, {
+				teamLibrary: {
+					getAvailableLibraryVariableCollectionsAsync: async () => [{ key: "Z", name: "Import//Y", libraryName: "IMPORT (X) kit" }],
+					getVariablesInLibraryCollectionAsync: async () => [],
+				},
+			});
+			expect(r.map((c: any) => c.collectionKey)).toEqual(["Z"]);
+		});
+
+		it("gives up on an import that never answers", async () => {
+			const r = await runPluginScript(buildImportLibraryVariableScript("k-bg", 40), { variables: { importVariableByKeyAsync: never } });
+			expect(r).toEqual({ __error: "Figma didn't finish importing the variable within 1 s.", __timedOut: true });
+		});
+	});
+
+	describe("the tools, with the real deadlines", () => {
+		let server: ReturnType<typeof createMockServer>;
+		let figma: any;
+
+		beforeEach(() => {
+			jest.useFakeTimers();
+			server = createMockServer();
+			// The connector runs the script against the fake Figma, as the bridge would.
+			const connector = {
+				executeCodeViaUI: jest.fn(async (code: string) => {
+					try {
+						return { success: true, result: await runPluginScript(code, figma) };
+					} catch (e) {
+						return { success: false, error: e instanceof Error ? e.message : String(e) };
+					}
+				}),
+			};
+			registerLibraryVariableTools(server as any, async () => connector as any);
+		});
+		afterEach(() => jest.useRealTimers());
+
+		/** Advance Figma's clock by `ms`, then the call must already be settled. */
+		async function settleWithin(p: Promise<any>, ms: number) {
+			let done = false;
+			p.then(() => (done = true));
+			await jest.advanceTimersByTimeAsync(ms);
+			for (let i = 0; i < 20 && !done; i++) await Promise.resolve();
+			expect(done).toBe(true);
+			return p;
+		}
+
+		it("figma_get_library_variables reports Figma's silence instead of hanging", async () => {
+			figma = { teamLibrary: { getAvailableLibraryVariableCollectionsAsync: never, getVariablesInLibraryCollectionAsync: jest.fn() } };
+			const result = await settleWithin(server._getTool("figma_get_library_variables").handler({}), LIBRARY_LOOKUP_LIMITS.listMs);
+			const data = parseResult(result);
+			expect(result.isError).toBe(true);
+			expect(data.error).toBe("Figma's team library didn't answer within 10 s, so library variables couldn't be listed.");
+			expect(data.hint).toContain("figma_get_variables");
+		});
+
+		it("figma_get_library_variables lists what answered and warns about the rest", async () => {
+			figma = stalling();
+			const result = await settleWithin(server._getTool("figma_get_library_variables").handler({ resolvedType: "COLOR" }), LIBRARY_LOOKUP_LIMITS.collectionMs);
+			const data = parseResult(result);
+			expect(result.isError).toBeUndefined();
+			// The type filter keeps the unread collection: its variables are unknown, not absent.
+			expect(data.collections.map((c: any) => c.collectionKey)).toEqual(["C1", "C2", "C3"]);
+			expect(data.collections[1]).toMatchObject({ timedOut: true, variables: [] });
+			expect(data.summary).toEqual({ totalCollections: 3, totalVariables: 2, unreadCollections: 1 });
+			expect(data.warnings).toHaveLength(1);
+			expect(data.warnings[0]).toContain("1 collection (Altitude / Spacing)");
+			expect(data.warnings[0]).toContain("The other collections are complete");
+		});
+
+		it("figma_get_library_variables has no warnings when every library answers", async () => {
+			figma = stalling();
+			figma.teamLibrary.getVariablesInLibraryCollectionAsync = jest.fn(async (key: string) => vars[key] ?? []);
+			const data = parseResult(await settleWithin(server._getTool("figma_get_library_variables").handler({}), 0));
+			expect(data.summary).toEqual({ totalCollections: 3, totalVariables: 2 });
+			expect(data.warnings).toBeUndefined();
+		});
+
+		it("figma_import_library_variable gives up and says a retry is safe", async () => {
+			figma = { variables: { importVariableByKeyAsync: never } };
+			const result = await settleWithin(server._getTool("figma_import_library_variable").handler({ variableKey: "k-bg" }), LIBRARY_LOOKUP_LIMITS.importMs);
+			const data = parseResult(result);
+			expect(result.isError).toBe(true);
+			expect(data.error).toBe("Figma didn't finish importing the variable within 15 s.");
+			expect(data.hint).toMatch(/idempotent/);
+		});
+
+		it("every deadline ends before the bridge would time out", () => {
+			const L = LIBRARY_LOOKUP_LIMITS;
+			expect(L.budgetMs).toBeGreaterThan(L.listMs);
+			expect(L.budgetMs).toBeLessThan(30_000);
+			expect(L.importMs).toBeLessThan(20_000);
+		});
+	});
+});
+
+// FigJam files have neither figma.teamLibrary nor figma.variables (checked live in a FigJam board
+// 2026-11-28); Slides is assumed the same, since the plugin skips variables there (code.js).
+// Say so instead of blaming the Figma Desktop version.
+describe("Library Variable Tools — FigJam and Slides files", () => {
+	let server: ReturnType<typeof createMockServer>;
+	let figma: any;
+	beforeEach(() => {
+		server = createMockServer();
+		const connector = {
+			executeCodeViaUI: jest.fn(async (code: string) => {
+				try {
+					return { success: true, result: await runPluginScript(code, figma) };
+				} catch (e) {
+					return { success: false, error: e instanceof Error ? e.message : String(e) };
+				}
+			}),
+		};
+		registerLibraryVariableTools(server as any, async () => connector as any);
+	});
+
+	it.each([
+		["figjam", "FigJam"],
+		["slides", "Slides"],
+	])("figma_get_library_variables in a %s file says to use a Design file", async (editorType, label) => {
+		figma = { editorType };
+		const result = await server._getTool("figma_get_library_variables").handler({});
+		const data = parseResult(result);
+		expect(result.isError).toBe(true);
+		expect(data.error).toBe(`This is a ${label} file, and those have no library variables. Run this in a Figma Design file.`);
+		expect(data.hint).toContain("figma_list_open_files");
+		expect(data.hint).not.toMatch(/recent/);
+	});
+
+	it.each([
+		["figjam", "FigJam"],
+		["slides", "Slides"],
+	])("figma_import_library_variable in a %s file says to use a Design file", async (editorType, label) => {
+		figma = { editorType };
+		const result = await server._getTool("figma_import_library_variable").handler({ variableKey: "k" });
+		const data = parseResult(result);
+		expect(result.isError).toBe(true);
+		expect(data.error).toBe(`This is a ${label} file, and those have no variables, so library variables can't be imported here. Run this in a Figma Design file.`);
+		expect(data.hint).toContain("figma_navigate");
+	});
+
+	it("a figma.variables that throws when read is treated as missing", async () => {
+		figma = { editorType: "figjam" };
+		Object.defineProperty(figma, "variables", { get() { throw new Error("not in this editor"); } });
+		const data = parseResult(await server._getTool("figma_import_library_variable").handler({ variableKey: "k" }));
+		expect(data.error).toMatch(/^This is a FigJam file/);
+	});
+
+	it("the hint also holds in Cloud Mode, where figma_list_open_files doesn't exist", async () => {
+		figma = { editorType: "figjam" };
+		const data = parseResult(await server._getTool("figma_get_library_variables").handler({}));
+		expect(data.hint).toMatch(/^Open the Desktop Bridge in a Figma Design file/);
+		expect(data.hint).toContain("In Local Mode, figma_list_open_files");
+	});
+
+	it("a Design file without the API keeps the old message", async () => {
+		figma = { editorType: "figma" };
+		const data = parseResult(await server._getTool("figma_get_library_variables").handler({}));
+		expect(data.error).toMatch(/Requires a recent Figma Desktop build/);
 	});
 });
