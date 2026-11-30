@@ -7,7 +7,7 @@ description: "Complete API reference for all 158 MCP tools, including parameters
 
 This guide provides detailed documentation for each tool, including when to use them and best practices.
 
-> **Note:** Local Mode (NPX/Git) provides **158 tools** with full read/write capabilities and real-time monitoring. Remote Mode is **read-only** until paired, and provides **124 tools** (including full write access) when paired with the Desktop Bridge plugin via Cloud Relay. Tools marked "Local" in the table below require Local Mode. Tools marked "Local / Cloud" work in both Local Mode and Cloud Mode (after pairing). Tools marked "All" are listed on every endpoint except Cloud Mode's `/mcp` endpoint, which omits the console, screenshot, navigation, status, and reload tools. Those run a headless browser session that only the `/sse` endpoint keeps open.
+> **Note:** Local Mode (NPX/Git) provides **158 tools** with full read/write capabilities and real-time monitoring. Remote Mode is **read-only** until paired, and provides **127 tools** (including full write access) when paired with the Desktop Bridge plugin via Cloud Relay. Tools marked "Local" in the table below require Local Mode. Tools marked "Local / Cloud" work in both Local Mode and Cloud Mode (after pairing). Tools marked "All" are listed on every endpoint except Cloud Mode's `/mcp` endpoint, which omits the console, screenshot, navigation, status, and reload tools. Those run a headless browser session that only the `/sse` endpoint keeps open.
 
 ## Quick Reference
 
@@ -55,7 +55,7 @@ This guide provides detailed documentation for each tool, including when to use 
 | | `figma_get_file_data` | File structure with verbosity control | All |
 | | `figma_get_file_for_plugin` | File data optimized for plugins | All |
 | | `figma_get_design_system_kit` | **Full design system in one call** (tokens, components, styles, visual specs) | All |
-| | `figma_audit_design_system_report` | **Scored six-category health audit** with per-finding remediation, chunked drill-down, live-first data | Local |
+| | `figma_audit_design_system_report` | **Scored six-category health audit** with per-finding remediation, chunked drill-down, live-first data | Local / Cloud |
 | | `figma_get_design_system_summary` | Overview of design system | Local |
 | | `figma_get_token_values` | Get variable values by mode | Local |
 | **✏️ Design Creation** | `figma_execute` | Run Figma Plugin API code | Local / Cloud |
@@ -170,7 +170,7 @@ This guide provides detailed documentation for each tool, including when to use 
 | | `figma_blame_node` | Binary-search blame walker: find when (and by whom) a property/variant was introduced | All |
 | **☁️ Cloud Relay** | `figma_pair_plugin` | Generate pairing code for Desktop Bridge | Cloud |
 
-Slides tools are documented in the [Slides guide](/slides). MCP Apps (`figma_browse_tokens`, `figma_audit_design_system`) are Local Mode tools that register only when `ENABLE_MCP_APPS=true`; see [MCP Apps](/mcp-apps).
+Slides tools are documented in the [Slides guide](/slides). MCP Apps (`figma_browse_tokens`, `figma_audit_design_system`) work in Local and Cloud Mode and are listed to clients that can render them; see [MCP Apps](/mcp-apps).
 
 ---
 
@@ -2855,7 +2855,9 @@ figma_audit_design_system_report({ forceRefresh: true })
 
 **Every finding ends with a remediation verdict** — whether this MCP can fix it (`design`: auto-fixable via write tools like `figma_rename_variable` / `figma_set_description` / `figma_rename_mode`), can fix it after a design decision (`design-assisted`: e.g. contrast hues, alias tiering), or the work needs a human (`manual`: e.g. missing core components). Reports name the exact tools, so the natural next step is asking your agent to apply the fixes.
 
-**Local Mode only** (requires the Desktop Bridge for live data; REST fallback works with a Figma token).
+**How the token checks treat primitives:** palettes and scales are supposed to have appearance names (`blue/500`) and raw values, so variable naming and alias usage judge only the tokens outside the primitive tier. A collection named as a tier (Primitives, `_Primitives`, `DSPrimitives`, Core, Base, Globals, Tier 1, …) is one unless it's mostly aliases across several modes; a Primitives collection that aliases a brand root still counts. Variables named under a tier path (`primitive/color/…`, `core/…`) are primitives wherever they live, including multi-mode brand collections. An unnamed collection is a tier only when at least 80% of its values are raw, it has one mode (themes have modes; palettes don't), and either most names end in a scale step (`blue/500`, `primary/100`, `A100`, `size/m`) or other collections alias into it and its names aren't role names (`blue/light` yes, `bg/accent` no). So a palette in its own library file counts, and a hard-coded Light/Dark theme or semantic layer doesn't, whatever its names. Size doesn't decide it either: a theme with many modes can hold the most raw values in a file while being mostly aliases. Alias usage reports the share of aliases among values outside the primitive tier, lists only those tokens as examples, and is not applicable to a primitives-only library. Collections with no aliases and no colors (motion timing) are left out, since they have nothing to alias into. Variable naming flags a name whose leaf, after trailing scale steps, starts with a hue or is a shade plus a hue: `Color / Blue / 500`, `blue/A100`, `blueA/9`, `lightBlue/500` and `darkgray` are flagged; `text/onWhite`, `bg/neutralSubtle` and `label/coral/fgColor/active` aren't.
+
+**Local and Cloud Mode** (the Desktop Bridge gives live data; without it, the REST fallback works with a Figma token).
 
 **Usage:**
 ```javascript

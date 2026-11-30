@@ -37,10 +37,10 @@ The MCP server has **three execution modes** and **four setup methods**:
 | Mode | Tools Available | Write Access | Needs Node.js | Real-time |
 |------|-----------------|--------------|---------------|-----------|
 | **Local Mode** (NPX or Git) | **158** | Yes | Yes | Yes |
-| **Cloud Mode** (Remote + Relay) | **124** | Yes | No | No |
+| **Cloud Mode** (Remote + Relay) | **127** | Yes | No | No |
 | **Remote Mode** (read-only) | Read-only subset | No | No | No |
 
-> **Bottom line:** Remote mode is read-only until you pair the plugin. Cloud Mode adds write access (124 tools) without Node.js. Local has everything (158 tools) including real-time monitoring.
+> **Bottom line:** Remote mode is read-only until you pair the plugin. Cloud Mode adds write access (127 tools) without Node.js. Local has everything (158 tools) including real-time monitoring.
 
 > **Two hosted endpoints.** The Cloud Mode count is for the `/mcp` endpoint that web AI clients use. The `/sse` endpoint that Claude Desktop and Claude Code connect to also lists the console-log, screenshot, navigation, status, and reload tools, which need a headless browser session that only `/sse` keeps open. Remote mode is either endpoint before you pair the plugin.
 
@@ -52,7 +52,7 @@ The MCP server has **three execution modes** and **four setup methods**:
 - ⚠️ Requires Node.js 18+ and `FIGMA_ACCESS_TOKEN` (manual, one-time)
 
 ### Use Cloud Mode (Web AI Clients)
-- ✅ **124 tools** — full write access (create, edit, delete) plus REST API reads
+- ✅ **127 tools** — full write access (create, edit, delete) plus REST API reads
 - ✅ No Node.js required — only Figma Desktop with the Desktop Bridge plugin
 - ✅ Works with Claude.ai, v0, Replit, Lovable, any MCP-capable web platform
 - ✅ Variables without Enterprise plan (via Plugin API)
@@ -90,7 +90,7 @@ The MCP server has **three execution modes** and **four setup methods**:
 | **Desktop Bridge** | ❌ Not available | ✅ Required for relay | ✅ Available | ✅ Available |
 | **Node.js Required** | No | No | Yes | Yes |
 | **Source Access** | No | No | No | Yes |
-| **Tools** | Read-only subset | 124 (read/write) | 158 (full) | 158 (full) |
+| **Tools** | Read-only subset | 127 (read/write) | 158 (full) | 158 (full) |
 | **Use Case** | Quick evaluation | Web AI clients | Most users | Developers |
 
 ---
@@ -116,7 +116,8 @@ The MCP server has **three execution modes** and **four setup methods**:
 | **Web page and HTML import** (`figma_import_html`) | ❌ | ⚠️ | ✅ | Builds through the Desktop Bridge. Local Mode renders in your installed Chrome, Chromium, Edge or Brave and loads public sites, localhost and LAN dev servers, HTML strings, `file://` pages inside `FIGMA_HTML_IMPORT_FILE_ROOTS`, and signed-in pages in your own Chrome (attach mode). Cloud Mode renders in Cloudflare Browser Rendering: public URLs and HTML strings only (private and loopback addresses refused), up to 6 frames per call, a daily quota per sign-in token, and the cloud browser's fonts |
 | **Design System Reads** | ✅ | ✅ | ✅ | Variables, components, styles via Figma API |
 | **Codebase → Design System Extraction** (`figma_ds_*`) | ❌ | ❌ | ✅ | Local-only — reads and writes your local filesystem |
-| **Design-System Health Report** (`figma_audit_design_system_report`) | ❌ | ❌ | ✅ | Local-only |
+| **Design-System Health Report** (`figma_audit_design_system_report`) | ⚠️ | ✅ | ✅ | Remote reads over REST only (published components; variables need Enterprise). Cloud and Local crawl the open file through the Desktop Bridge |
+| **MCP Apps** (Token Browser, Design System Dashboard) | ⚠️ | ✅ | ✅ | Render only in clients that support the MCP Apps extension. Remote reads over REST only |
 | **Component Search & Summaries** (`figma_search_components`, `figma_get_component_details`, `figma_get_design_system_summary`, `figma_get_token_values`) | ❌ | ❌ | ✅ | Local-only; Cloud Mode can use `figma_get_design_system_kit` and the library tools |
 | **Multi-File Execution** (`figma_execute_across_files`, `fileKey` targeting) | ❌ | ❌ | ✅ | Cloud Mode pairs with one plugin instance |
 | **Desktop Bridge Plugin** | ❌ | ✅ (required) | ✅ | Plugin required for Cloud relay and Local write access |
@@ -179,7 +180,7 @@ Figma Design Data
 - No Node.js required — relay runs entirely in Cloudflare Workers
 - Desktop Bridge plugin connects to the cloud relay via WebSocket
 - Pairing flow: AI generates 6-character code → user enters in plugin → connected
-- 124 tools available after pairing — write/manipulation + REST API reads + design system + slides + figjam + annotations + comments + version history
+- 127 tools available after pairing — write/manipulation + REST API reads + design system + slides + figjam + annotations + comments + version history
 - Variables work on any Figma plan (uses Plugin API, not Enterprise REST API)
 - Pairing code expires after 5 minutes
 
@@ -294,7 +295,7 @@ See the [Code Connect guide](/code-connect).
 2. Tell your AI to connect to your Figma plugin (natural language)
 3. AI generates a 6-character pairing code
 4. In the Desktop Bridge plugin, toggle "Cloud Mode" and enter the code
-5. Done ✅ — 124 tools with full write access
+5. Done ✅ — 127 tools with full write access
 
 ### NPX
 **Prerequisites:**
@@ -432,7 +433,7 @@ The Desktop Bridge Plugin is the bridge between Figma and the MCP server. It com
 
 **Local Mode Transport:** The server automatically selects an available port in the range 9223–9232, supporting multiple simultaneous MCP instances. All 158 tools work through the WebSocket transport.
 
-**Cloud Mode Transport:** The plugin connects to the Cloudflare relay after pairing. Write operations are relayed from the cloud MCP server through the Durable Object to the plugin. 124 tools are available.
+**Cloud Mode Transport:** The plugin connects to the Cloudflare relay after pairing. Write operations are relayed from the cloud MCP server through the Durable Object to the plugin. 127 tools are available.
 
 ### Plugin Does NOT Work with Remote Read-Only Mode
 
@@ -456,9 +457,8 @@ Remote read-only mode runs in Cloudflare Workers which cannot connect to `localh
 ### Switch from Cloud Mode → NPX/Local Git if:
 - ❌ You need real-time selection tracking or document changes
 - ❌ You need console log streaming
-- ❌ You need MCP Apps (Token Browser, Design System Dashboard)
 - ❌ You want to extract a design system from a codebase (`figma_ds_*` tools)
-- ❌ You need the design-system health report, component search, or multi-file execution
+- ❌ You need component search or multi-file execution
 - ❌ Connection drops between AI turns are disruptive to your workflow
 
 ### Switch from NPX/Local Git → Cloud Mode if:
@@ -558,7 +558,7 @@ All setup methods are completely free:
 
 **Key Takeaway:** The three modes offer a clear capability progression:
 - **Remote (read-only):** view data, screenshots, design system extraction
-- **Cloud Mode:** 124 tools — adds full write access (create, edit, delete) via relay
+- **Cloud Mode:** 127 tools — adds full write access (create, edit, delete) via relay
 - **Local Mode (NPX/Git):** 158 tools — adds real-time monitoring (selection, changes, console)
 
 The difference is not just authentication, but **fundamental capabilities**:

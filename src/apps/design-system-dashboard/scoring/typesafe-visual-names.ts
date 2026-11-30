@@ -25,6 +25,8 @@ const MAX_NAMES = 300;
 const CONCURRENCY = 5;
 const MAX_RETRIES = 2;
 const REQUEST_TIMEOUT_MS = 10_000;
+/** No new requests after this, so the dashboard answers inside its 60 s limit. */
+const OVERALL_DEADLINE_MS = 20_000;
 
 const QUESTION = {
 	type: "noul",
@@ -107,9 +109,10 @@ export async function findVisualNamesWithTypeSafe(
 	const todo = capped.filter((n) => !verdictCache.has(n));
 	let next = 0;
 	let stop = false;
+	const deadline = Date.now() + OVERALL_DEADLINE_MS;
 	await Promise.all(
 		Array.from({ length: Math.min(CONCURRENCY, todo.length) }, async () => {
-			while (!stop && next < todo.length) {
+			while (!stop && next < todo.length && Date.now() < deadline) {
 				const name = todo[next++];
 				try {
 					verdictCache.set(name, await judgeName(name, apiKey, fetchImpl));

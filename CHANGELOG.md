@@ -5,7 +5,73 @@ All notable changes to Figma Console MCP will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.4.1] - 2026-11-29
+
+### Fixed
+
+- **The design system audit judges large systems' color tokens.** Variable naming and alias usage skip the primitive tier, which was taken to be the collection with the most raw values. In a big multi-mode system that's often the semantic theme collection: Primer's nine-mode theme holds the most raw values while being 72% aliases, so all 599 of its colors were skipped and the audit reported "No color variables to evaluate" at 100/100. The primitive tier is now a collection named as one (`Primitives`, `_Primitives`, `Core`, `Globals`, `Tier 1`, …, unless it's mostly aliases across modes), any variable named under a tier path (`primitive/color/…`), or an unnamed collection that's at least 80% raw, has one mode, and is stepped (`blue/500`, `primary/100`) or aliased into without role names. Palettes in their own library files count; hard-coded Light/Dark themes and semantic layers don't. Primer now reports 22 of 599 colors with visual names (its ANSI terminal colors). Alias usage scores change where the old rule excluded the wrong collection: Primer's moves from 98 to its actual 73%, Carbon's from 82 to 72 (its hard-coded breakpoint values now count).
+- **Variable naming catches `color/blue/500`.** Only the last segment was checked, so a scale step hid the color word, including in the check's own example. Trailing scale steps are skipped (`500`, `A100`, `m`, spaced `Color / Blue / 500`), and Radix, camelCase and lowercase hues are recognized (`blueA/9`, `lightBlue/500`, `darkgray`). Intent names that mention a color (`text/onWhite`, `bg/neutralSubtle`) and scheme names earlier in a path (`label/coral/fgColor/active`) aren't flagged.
+- **When every color is in a primitive collection, the audit says so** instead of "No color variables to evaluate".
+- **Alias usage measures what it scores.** Its details now report aliases among values outside the primitive tier (the ratio the score uses, not all values), its examples list only those tokens rather than palette colors, and a primitives-only library is reported as not applicable instead of failing at 0.
+
+### Docs
+
+- The audit's category weights on the MCP Apps page now match the scoring (Naming & Semantics 20%, Accessibility 15%), and the tools reference explains how the primitive tier is recognized.
+
+## [2.4.0] - 2026-11-29
+
+MCP Apps catch up with the MCP Apps extension: the apps open again, follow the chat's theme, act on what they show, and work in Cloud Mode. **No plugin re-import needed.**
+
+### Added
+
+- **Design System Dashboard: Ask to fix and Open in Figma.** Every warning and failure says how it gets fixed (in Figma by this MCP, after a design decision, in code, or by design work). **Ask to fix** sends the finding, its examples and the suggested approach to the chat as your message; findings that need a decision ask the AI to lay out options first. **Open in Figma** selects the components and other nodes a finding names.
+- **Share with the chat.** Check tokens in the Token Browser or findings in the dashboard, and the AI sees them on your next message (`ui/update-model-context`).
+- **Token Browser downloads.** DTCG JSON, CSS custom properties, Tailwind v4, SCSS, a TypeScript module or flat JSON, from the same exporter as `figma_export_tokens` (new app-only tool `token_browser_export`).
+- **Light and dark themes.** Both apps take on the chat's theme and style variables (colors, fonts, radii) instead of a fixed dark palette.
+- **Full screen** in clients that support it.
+- **MCP Apps in Cloud Mode**, with the same tools and pages, reading the paired plugin's file. `figma_audit_design_system_report` is now in Cloud Mode too.
+
+### Changed
+
+- **MCP Apps are on by default and listed only to clients that can render them.** The app tools appear for clients that declare the MCP Apps extension (or whose capabilities aren't known), so other clients don't carry their definitions. `ENABLE_MCP_APPS=false` turns them off; `always` lists them to every client. `true`, in many existing configs, means the default.
+- Collection and category headers are buttons with `aria-expanded`; searching the Token Browser opens every collection with a match.
+
+### Fixed
+
+- **The MCP Apps open again.** Since 2.0.0's toolsets, `figma_browse_tokens` and `figma_audit_design_system` sat in the `inspect` and `parity` toolsets, so even with `ENABLE_MCP_APPS=true` they weren't in the tool list and the apps couldn't open. Enabling the toolset later didn't help in clients that don't refresh their tool list, and running them through `figma_call` returns no app. They're now core tools.
+- **A design system audit of a file that isn't the active one counts its components.** `figma_audit_design_system`, `figma_audit_design_system_report` and the dashboard crawled only the active file, so passing another file's URL skipped components (`componentsSource: "none"`) and scored a different number. The crawl now runs in the requested file when it's connected.
+- **The Token Browser's refresh stays on the file it opened.** Opened without a URL, it refreshed from whichever file was active, so switching files changed what it showed.
+- **The MCP Apps pass the host's theme, style variables and fonts to the SDK correctly.** They passed the whole host context to helpers that take one part of it. These were the `tsc` errors previously listed as expected; `npx tsc --noEmit` is now clean.
+
+### Docs
+
+- **Figma MCP vs. Console MCP** now leads with how the two servers complement each other, adds a "How They Work Together" section, and positions Console MCP for managing design system ecosystems at scale.
+- **MCP Apps** is rewritten for the features above, links the official extension spec and SDK (the old links pointed to an unrelated repository), no longer calls the extension experimental, and has a new roadmap: Code Connect Coverage, Parity Diff and Import Drift Report.
+
+## [2.3.3] - 2026-11-29
+
+Fixes for what live testing of 2.3.1 found, across FigJam diagrams, web page import, Code Connect, asset export and SVG import, plus a targeting bug: a pinned file's commands could run in another file. Every fix has a regression test and was verified live in Figma Desktop. **No plugin re-import needed.**
+
+### Fixed
+
+- **A pinned file that isn't connected no longer sends commands to another file.** When the file pinned with `figma_navigate({ lock: true })` disconnected (its plugin closed, or Figma restarted), the pin was dropped after the grace period and commands went to whichever file was still connected, so edits meant for one file could land in another. The pin is now held: commands without a `fileKey` are refused with a message naming the file, user activity elsewhere doesn't take over, and the pin comes back when that file reconnects. `figma_list_open_files` reports it as `pinnedFileNotConnected`. Switching files or unlocking clears it.
+- **`figma_navigate` to a file that isn't connected is an error.** It returned a plain status, easy to miss, and tools kept targeting whichever file was active. It now sets `isError` with code `FILE_NOT_CONNECTED` and says where tools point. With `lock: true`, commands are held for that file until it connects instead of going to the current one.
+- **FigJam diagrams no longer stall with the diagram left on the board.** A route-check export of freshly built connectors could stay pending forever, so the build never reached its deadline or rollback: the bridge timed out and the diagram stayed on the board, unreported. Every await that runs while the diagram's nodes exist is now bounded by the time left. A stalled route export skips the remaining checks (the diagram is kept and reported), and a stalled font load rolls the build back as `TIMEOUT`. Font loads in the measure pass are bounded too.
+- **Diagrams generated in parallel no longer land on top of each other.** Each call surveys the board for free space before drawing, so parallel calls all picked the same spot. `figjam_generate_diagram` and `figjam_replace_diagram` now draw one at a time per server; later calls wait (dry runs don't).
+- **`figma_import_html` no longer hangs on a font Figma won't load.** Pages using `system-ui` resolve to SF Pro on macOS, which Figma lists but never finished loading, so the build timed out. Font loads now run in parallel with an 8 s limit each; a font that times out falls back like any failed font and isn't waited for again in later chunks of the same import.
+- **A font that fails to load keeps its weight.** Every failed font fell back to the fallback font's Regular, so with SF Pro failing, a `system-ui` page lost all its bold text. The import now plans a fallback per font in the same weight and italic (SF Pro Bold → Inter Bold, Semibold → Inter Semi Bold), and the substitution report names the font actually used.
+- **FigJam filled arrowheads point the right way.** Sequence diagram messages and `style.arrowhead: "filled"` used FigJam's `TRIANGLE_FILLED` cap, which points back along the line, so every filled arrow looked reversed. They now use `ARROW_EQUILATERAL`, FigJam's forward filled arrowhead.
+- **Mobile captures of pages without a viewport meta tag.** Phones lay such pages out 980 px wide, so a 480 px frame came out 1724 px tall, mostly blank, with a false `HORIZONTAL_OVERFLOW` warning. The page is now laid out at the requested width, with a `NO_VIEWPORT_META` warning saying a phone would show the desktop layout zoomed out.
+- **A clear error when Chrome's policy blocks the capture browser.** A managed Chrome that disallows remote debugging closes the DevTools connection a few seconds after launch; the import said only "The browser closed unexpectedly." It now says why and how to point `FIGMA_HTML_IMPORT_BROWSER` at an unmanaged build (Chromium or Chrome for Testing).
+- **Code Connect: `titleText` maps to `title`.** A text property named after a prop plus "Text", "Label" or "String" now matches that prop exactly. Before, the property went unmapped and a nested instance's text could take the prop through synonyms.
+- **Code Connect: unconnected instance props are valid JSX.** `figma_get_code_connect_map` rendered an unconnected icon swap as `icon={{/* Unmapped: … */}}`, an empty object if copied. It's now `icon={/* Unmapped: … */ undefined}`.
+- **`figma_export_assets` re-runs report success.** A re-run where every file already exists returned `success: false` while not being an error; `success` now agrees.
+- **`figma_import_svg` dry run: unchanged sets say "unchanged".** An existing component set whose variants were all unchanged was listed as `"update"` in `componentSets`.
+- **Confirmations that come back declined no longer claim the user declined.** Some clients answer confirmation questions automatically without showing them (seen with a client in an auto-approve mode). The result now says the confirmation was declined and tells the agent to ask whether the user saw a question, and how to proceed if they didn't.
+
+## [2.3.2] - 2026-11-29
+
+A small fix found during the 2.3.1 live check: run in a FigJam board, the library tools blamed the Figma Desktop version or crashed, and `figma_list_open_files` listed the board like a Design file. FigJam behavior was checked live; Slides is assumed to match, since the plugin already skips variables there. **No plugin re-import needed.**
 
 ### Fixed
 
@@ -1960,6 +2026,10 @@ Connection health protocol — agents no longer need custom health-check logic t
 - Real-time Figma Desktop Bridge plugin
 - Support for both local (stdio) and Cloudflare Workers deployment
 
+[2.4.1]: https://github.com/southleft/figma-console-mcp/compare/v2.4.0...v2.4.1
+[2.4.0]: https://github.com/southleft/figma-console-mcp/compare/v2.3.3...v2.4.0
+[2.3.3]: https://github.com/southleft/figma-console-mcp/compare/v2.3.2...v2.3.3
+[2.3.2]: https://github.com/southleft/figma-console-mcp/compare/v2.3.1...v2.3.2
 [2.3.1]: https://github.com/southleft/figma-console-mcp/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/southleft/figma-console-mcp/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/southleft/figma-console-mcp/compare/v2.1.2...v2.2.0

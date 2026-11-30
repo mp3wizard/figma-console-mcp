@@ -81,6 +81,25 @@ describe("getVisualNameCandidates", () => {
 });
 
 describe("findVisualNamesWithTypeSafe", () => {
+	it("starts no new requests once the overall deadline has passed", async () => {
+		clearVisualNameCache();
+		let now = 0;
+		const clock = jest.spyOn(Date, "now").mockImplementation(() => now);
+		const fn = jest.fn(async () => {
+			now += 30_000;
+			throw new Error("endpoint down");
+		});
+		try {
+			await findVisualNamesWithTypeSafe(
+				Array.from({ length: 35 }, (_, i) => `color/slow-${i}`),
+				{ apiKey: "test", fetchImpl: fn as unknown as typeof fetch },
+			);
+		} finally {
+			clock.mockRestore();
+		}
+		expect(fn.mock.calls.length).toBeLessThanOrEqual(5);
+	});
+
 	it("does nothing without an API key", async () => {
 		const { fn } = fakeFetch({});
 		const prev = process.env.TYPESAFE_API_KEY;
